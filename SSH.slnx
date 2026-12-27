@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="bench/cs/Ssh.Benchmark/Ssh.Benchmark.gsproj" Type="C#" />
+  <Project Path="src/cs/Ssh.Keys/Ssh.Keys.gsproj" Type="C#" />
+  <Project Path="src/cs/Ssh.Tcp/Ssh.Tcp.gsproj" Type="C#" />
+  <Project Path="src/cs/Ssh/Ssh.gsproj" Type="C#" />
+  <Project Path="test/cs/Ssh.Test/Ssh.Test.gsproj" Type="C#" />
+</Solution>

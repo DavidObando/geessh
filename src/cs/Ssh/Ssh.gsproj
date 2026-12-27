@@ -1,0 +1,21 @@
+<Project Sdk="Gsharp.NET.Sdk/0.6.174">
+
+	<PropertyGroup>
+		<OutputType>Library</OutputType>
+		<AssemblyName>Microsoft.DevTunnels.Ssh</AssemblyName>
+		<RootNamespace>Microsoft.DevTunnels.Ssh</RootNamespace>
+		<Description>.NET SSH Library: A flexible implementation of the Secure Shell (SSH2) client and server protocol
+for .NET.
+ - SSH over any .NET Stream (including but not limited to a TCP socket stream)
+ - Configurable, extensible, negotiated algorithms for key-exchange, encryption,
+   integrity (HMAC), and public-key authentication
+ - Channel multiplexing, with ability to stream data to/from channels
+ - Extensible channel request handling (for "exec", "shell", or custom requests)
+ - Compatible with common SSH software. (Tested against OpenSSH.)</Description>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="." />
+	</ItemGroup>
+
+</Project>

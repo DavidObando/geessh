@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+
+	<PropertyGroup>
+		<Authors>David Obando</Authors>
+		<Copyright>Copyright (c) David Obando. Portions copyright (c) Microsoft Corporation.</Copyright>
+		<RepositoryUrl>https://github.com/DavidObando/geessh.git</RepositoryUrl>
+		<PackageProjectUrl>https://github.com/DavidObando/geessh</PackageProjectUrl>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<Configuration Condition="'$(Configuration)'==''">Debug</Configuration>
+		<BaseOutputPath>$(SshRootDirectory)out/</BaseOutputPath>
+		<OutputPath>$(BaseOutputPath)bin/$(Configuration)/$(MSBuildProjectName)/</OutputPath>
+		<PackageOutputPath>$(BaseOutputPath)pkg/</PackageOutputPath>
+		<BaseIntermediateOutputPath>$(BaseOutputPath)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+		<IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)/</IntermediateOutputPath>
+		<AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Nerdbank.GitVersioning" Version="3.11.347-beta" PrivateAssets="All" />
+
+		<!-- All projects need to be rebuilt if the version changes. -->
+		<Content Include="$(SshRootDirectory)/version.json" Link="version.json">
+			<CopyToOutputDirectory>DoNotCopy</CopyToOutputDirectory>
+			<Visible>false</Visible>
+			<Pack>false</Pack>
+		</Content>
+	</ItemGroup>
+
+</Project>

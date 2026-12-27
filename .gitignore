@@ -1,0 +1,9 @@
+out/
+bin/
+obj/
+TestResults/
+*.trx
+.vs/
+.vscode/
+.idea/
+.DS_Store

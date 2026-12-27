@@ -1,0 +1,116 @@
+package Microsoft.DevTunnels.Ssh.Test
+
+import Microsoft.DevTunnels.Ssh
+import Microsoft.DevTunnels.Ssh.Algorithms
+import System
+import System.Linq
+import System.Reflection
+import System.Text
+import Xunit
+
+open class CryptoTests {
+    @Theory
+    @InlineData("diffie-hellman-group14-sha256")
+    @InlineData("diffie-hellman-group16-sha512")
+    @InlineData("ecdh-sha2-nistp256")
+    @InlineData("ecdh-sha2-nistp384")
+    @InlineData("ecdh-sha2-nistp521")
+    func KeyExchange(kexAlg string) {
+        let alg = GetAlgorithmByName[KeyExchangeAlgorithm](typeof(SshAlgorithms.KeyExchange), kexAlg)
+        Assert.True(alg.IsAvailable, "Algorithm not available: $kexAlg")
+        using let kexA = alg.CreateKeyExchange()
+        using let kexB = alg.CreateKeyExchange()
+        let exchangeA = kexA.StartKeyExchange()
+        let exchangeB = kexB.StartKeyExchange()
+        let secretA = kexA.DecryptKeyExchange(exchangeB)
+        var secretB = kexB.DecryptKeyExchange(exchangeA)
+        Assert.True(secretB.Equals(secretA))
+    }
+
+    @Theory
+    @InlineData("rsa-sha2-256", int32(1024))
+    @InlineData("rsa-sha2-512", int32(2048))
+    @InlineData("rsa-sha2-512", int32(4096))
+    @InlineData("ecdsa-sha2-nistp256", nil)
+    @InlineData("ecdsa-sha2-nistp384", nil)
+    @InlineData("ecdsa-sha2-nistp521", nil)
+    func SignVerify(pkAlg string, keySize int32?) {
+        let alg = GetAlgorithmByName[PublicKeyAlgorithm](typeof(SshAlgorithms.PublicKey), pkAlg)
+        Assert.True(alg.IsAvailable, "Algorithm not available: $pkAlg")
+        let keyPair = alg.GenerateKeyPair(keySize)
+        let data Microsoft.DevTunnels.Ssh.Buffer = Encoding.UTF8.GetBytes("test")
+        let signer = alg.CreateSigner(keyPair)
+        let signature = Microsoft.DevTunnels.Ssh.Buffer(signer.DigestLength)
+        signer.Sign(data, signature)
+        let verifier = alg.CreateVerifier(keyPair)
+        let verified = verifier.Verify(data, signature)
+        Assert.True(verified)
+    }
+
+    @Theory
+    @InlineData("aes256-cbc")
+    @InlineData("aes256-ctr")
+    @InlineData("aes256-gcm@openssh.com")
+    func EncryptDecrypt(encAlg string) {
+        let alg = GetAlgorithmByName[EncryptionAlgorithm](typeof(SshAlgorithms.Encryption), encAlg)
+        Assert.True(alg.IsAvailable, "Algorithm not available: $encAlg")
+        let key = Microsoft.DevTunnels.Ssh.Buffer(alg.KeyLength)
+        let iv = Microsoft.DevTunnels.Ssh.Buffer(alg.BlockLength)
+        let random = SshAlgorithms.Random
+        random.GetBytes(key)
+        random.GetBytes(iv)
+        let cipher = alg.CreateCipher(true, key, iv)
+        let decipher = alg.CreateCipher(false, key, iv)
+        var plaintext = Microsoft.DevTunnels.Ssh.Buffer(3 * alg.BlockLength)
+        for var i = 0; i < plaintext.Count; i++ {
+            plaintext[i] = uint8(i)
+        }
+        let ciphertext = Microsoft.DevTunnels.Ssh.Buffer(plaintext.Count)
+        cipher.Transform(plaintext, ciphertext)
+        Assert.False(ciphertext.SequenceEqual(plaintext))
+        let signer IMessageSigner? = cipher as IMessageSigner
+        let verifier IMessageVerifier? = decipher as IMessageVerifier
+        if signer?.AuthenticatedEncryption == true {
+            let tag = Microsoft.DevTunnels.Ssh.Buffer(signer.DigestLength)
+            signer.Sign(plaintext, tag)
+            verifier!!.Verify(ciphertext, tag)
+        }
+        let plaintext2 = Microsoft.DevTunnels.Ssh.Buffer(ciphertext.Count)
+        decipher.Transform(ciphertext, plaintext2)
+        Assert.True(plaintext2.SequenceEqual(plaintext))
+    }
+
+    @Theory
+    @InlineData("hmac-sha2-256")
+    @InlineData("hmac-sha2-512")
+    @InlineData("hmac-sha2-256-etm@openssh.com")
+    @InlineData("hmac-sha2-512-etm@openssh.com")
+    func Hmac(hmacAlg string) {
+        let alg = GetAlgorithmByName[HmacAlgorithm](typeof(SshAlgorithms.Hmac), hmacAlg)
+        Assert.True(alg.IsAvailable, "Algorithm not available: $hmacAlg")
+        let key = Microsoft.DevTunnels.Ssh.Buffer(alg.KeyLength)
+        let random = SshAlgorithms.Random
+        random.GetBytes(key)
+        let signer = alg.CreateSigner(key)
+        let verifier = alg.CreateVerifier(key)
+        var data = Microsoft.DevTunnels.Ssh.Buffer(16)
+        for var i = 0; i < data.Count; i++ {
+            data[i] = uint8(i)
+        }
+        let signature = Microsoft.DevTunnels.Ssh.Buffer(signer.DigestLength)
+        signer.Sign(data, signature)
+        let verified = verifier.Verify(data, signature)
+        Assert.True(verified)
+    }
+
+    shared {
+        private func GetAlgorithmByName[T SshAlgorithm](algorithmClass Type, name string) T {
+            return algorithmClass
+                .GetProperties(BindingFlags.Public | BindingFlags.Static)
+                .Select((p PropertyInfo) -> p.GetValue(nil))
+                .Cast[T]()
+                .FirstOrDefault((a T) -> a?.Name == name) ??
+                throw ArgumentException("Algorithm not found: $name")
+        }
+    }
+}
