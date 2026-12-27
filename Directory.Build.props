@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project>
 	<PropertyGroup>
-		<SshRootDirectory>$(MSBuildThisFileDirectory)</SshRootDirectory>
-		<SshBuildDirectory>$(SshRootDirectory)build/</SshBuildDirectory>
-		<SshSourceDirectory>$(SshRootDirectory)src/cs/</SshSourceDirectory>
-		<SshTestDirectory>$(SshRootDirectory)test/cs/</SshTestDirectory>
+		<GeeSshRootDirectory>$(MSBuildThisFileDirectory)</GeeSshRootDirectory>
+		<GeeSshBuildDirectory>$(GeeSshRootDirectory)build/</GeeSshBuildDirectory>
+		<GeeSshSourceDirectory>$(GeeSshRootDirectory)src/</GeeSshSourceDirectory>
+		<GeeSshTestDirectory>$(GeeSshRootDirectory)test/</GeeSshTestDirectory>
 	</PropertyGroup>
 
-	<Import Project="$(SshBuildDirectory)config.props" />
+	<Import Project="$(GeeSshBuildDirectory)config.props" />
 </Project>

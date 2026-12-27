@@ -34,14 +34,21 @@ jobs:
           global-json-file: global.json
 
       - name: Restore
-        run: dotnet restore SSH.slnx
+        run: dotnet restore GeeSsh.slnx
+
+      - name: Check formatting
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          sdk_version=$(grep -o 'Gsharp.NET.Sdk/[0-9.]*' src/GeeSsh/GeeSsh.gsproj | cut -d/ -f2)
+          dotnet "$HOME/.nuget/packages/gsharp.net.sdk/$sdk_version/tools/formatter/gsfmt.dll" --check src test bench
 
       - name: Build
-        run: dotnet build SSH.slnx -c Release --no-restore
+        run: dotnet build GeeSsh.slnx -c Release --no-restore
 
       - name: Test
         run: >-
-          dotnet test test/cs/Ssh.Test/Ssh.Test.gsproj -c Release --no-build
+          dotnet test test/GeeSsh.Test/GeeSsh.Test.gsproj -c Release --no-build
           --logger "trx;LogFileName=test-results.trx"
           --results-directory TestResults
 
@@ -55,7 +62,7 @@ jobs:
 
       - name: Pack
         if: matrix.os == 'ubuntu-latest'
-        run: dotnet pack SSH.slnx -c Release --no-build
+        run: dotnet pack GeeSsh.slnx -c Release --no-build
 
       - name: Upload packages
         if: matrix.os == 'ubuntu-latest'

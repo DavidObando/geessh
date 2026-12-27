@@ -26,11 +26,11 @@ migration tool, followed by manual fixes where the translation needed help.
 
 | Project | Description |
 | ------- | ----------- |
-| [`src/cs/Ssh`](src/cs/Ssh) | SSH core protocol and crypto |
-| [`src/cs/Ssh.Keys`](src/cs/Ssh.Keys) | SSH public/private key import/export |
-| [`src/cs/Ssh.Tcp`](src/cs/Ssh.Tcp) | SSH TCP connections and port forwarding |
-| [`test/cs/Ssh.Test`](test/cs/Ssh.Test) | xUnit tests |
-| [`bench/cs/Ssh.Benchmark`](bench/cs/Ssh.Benchmark) | Benchmarks |
+| [`src/GeeSsh`](src/GeeSsh) | SSH core protocol and crypto |
+| [`src/GeeSsh.Keys`](src/GeeSsh.Keys) | SSH public/private key import/export |
+| [`src/GeeSsh.Tcp`](src/GeeSsh.Tcp) | SSH TCP connections and port forwarding |
+| [`test/GeeSsh.Test`](test/GeeSsh.Test) | xUnit tests |
+| [`bench/GeeSsh.Benchmark`](bench/GeeSsh.Benchmark) | Benchmarks |
 
 ## Requirements
  - [.NET 11 SDK](https://dotnet.microsoft.com/download) (see [global.json](global.json))
@@ -39,8 +39,8 @@ migration tool, followed by manual fixes where the translation needed help.
 ## Build and test
 
 ```sh
-dotnet build SSH.slnx -c Release
-dotnet test test/cs/Ssh.Test/Ssh.Test.gsproj -c Release
+dotnet build GeeSsh.slnx -c Release
+dotnet test test/GeeSsh.Test/GeeSsh.Test.gsproj -c Release
 ```
 
 Some interop tests launch the OpenSSH `ssh`/`sshd` executables and are skipped when they

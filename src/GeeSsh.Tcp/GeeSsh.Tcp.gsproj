@@ -1,0 +1,16 @@
+<Project Sdk="Gsharp.NET.Sdk/0.6.174">
+
+	<PropertyGroup>
+		<OutputType>Library</OutputType>
+		<AssemblyName>GeeSsh.Tcp</AssemblyName>
+		<RootNamespace>GeeSsh.Tcp</RootNamespace>
+		<Description>.NET SSH Library - Extensions for TCP connections and port-forwarding</Description>
+		<IncludeBuildOutput>true</IncludeBuildOutput>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="$(GeeSshSourceDirectory)GeeSsh/GeeSsh.gsproj" />
+	</ItemGroup>
+
+
+</Project>

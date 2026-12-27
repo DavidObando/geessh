@@ -1,0 +1,17 @@
+<Project Sdk="Gsharp.NET.Sdk/0.6.174">
+
+	<PropertyGroup>
+		<AssemblyName>GeeSsh.Benchmark</AssemblyName>
+		<RootNamespace>GeeSsh.Benchmark</RootNamespace>
+		<OutputType>Exe</OutputType>
+		<StartupObject>GeeSsh.Benchmark.Benchmark</StartupObject>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<_EnableMacOSCodeSign>false</_EnableMacOSCodeSign>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="$(GeeSshSourceDirectory)GeeSsh/GeeSsh.gsproj" />
+		<ProjectReference Include="$(GeeSshSourceDirectory)GeeSsh.Tcp/GeeSsh.Tcp.gsproj" />
+	</ItemGroup>
+
+</Project>

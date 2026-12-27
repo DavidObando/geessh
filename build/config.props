@@ -8,7 +8,7 @@
 		<PackageProjectUrl>https://github.com/DavidObando/geessh</PackageProjectUrl>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<Configuration Condition="'$(Configuration)'==''">Debug</Configuration>
-		<BaseOutputPath>$(SshRootDirectory)out/</BaseOutputPath>
+		<BaseOutputPath>$(GeeSshRootDirectory)out/</BaseOutputPath>
 		<OutputPath>$(BaseOutputPath)bin/$(Configuration)/$(MSBuildProjectName)/</OutputPath>
 		<PackageOutputPath>$(BaseOutputPath)pkg/</PackageOutputPath>
 		<BaseIntermediateOutputPath>$(BaseOutputPath)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
@@ -23,7 +23,7 @@
 		<PackageReference Include="Nerdbank.GitVersioning" Version="3.11.347-beta" PrivateAssets="All" />
 
 		<!-- All projects need to be rebuilt if the version changes. -->
-		<Content Include="$(SshRootDirectory)/version.json" Link="version.json">
+		<Content Include="$(GeeSshRootDirectory)/version.json" Link="version.json">
 			<CopyToOutputDirectory>DoNotCopy</CopyToOutputDirectory>
 			<Visible>false</Visible>
 			<Pack>false</Pack>
