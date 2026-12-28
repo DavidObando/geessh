@@ -2,6 +2,7 @@ package GeeSsh.Test
 
 import GeeSsh
 import GeeSsh.Events
+import GeeSsh.IO
 import GeeSsh.Messages
 import System
 import System.Collections.Generic
@@ -353,6 +354,27 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         Assert.NotNull(clientChannel)
         Assert.NotNull(nextServerChannel)
         Assert.False(this.clientSession.IsClosed)
+    }
+
+    @Fact
+    async func OpenChannelSendFailureRemovesPendingChannel() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        using let cancellationSource = CancellationTokenSource()
+        // Serializing this message throws a non-cancellation exception that does not close the session.
+        await Assert.ThrowsAsync[NotSupportedException](
+            async () -> {
+                await this
+                    .clientSession
+                    .OpenChannelAsync(ThrowingChannelOpenMessage(), nil, cancellationSource.Token)
+                    .WithTimeout(ChannelTests.Timeout)
+                return
+            }
+        )
+        Assert.False(this.clientSession.IsClosed)
+        Assert.Equal(0, GetConnectionServiceCollectionCount(this.clientSession, "pendingChannels"))
+        // A leaked cancellation registration would move the channel ID into cancelledChannels.
+        cancellationSource.Cancel()
+        Assert.Equal(0, GetConnectionServiceCollectionCount(this.clientSession, "cancelledChannels"))
     }
 
     @Theory
@@ -1223,10 +1245,34 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         }
     }
 
+    private open class ThrowingChannelOpenMessage : ChannelOpenMessage {
+        protected open override func OnWrite(ref writer SshDataWriter) {
+            throw NotSupportedException("Test send failure.")
+        }
+    }
+
     shared {
         private const WindowSize int32 = 1024 * 1024
         private let Timeout TimeSpan = TimeSpan.FromSeconds(20)
         private let LongTimeout TimeSpan = TimeSpan.FromSeconds(100)
+
+        /// Reads the count of a private collection field on the session's internal ConnectionService.
+        private func GetConnectionServiceCollectionCount(session SshSession, fieldName string) int32 {
+            let connectionServiceType Type? = typeof(SshSession).Assembly.GetType("GeeSsh.Services.ConnectionService")
+            let activateMethod = typeof(SshSession)
+                .GetMethods()
+                .Single(
+                (m MethodInfo) -> m.Name == "ActivateService" && m.IsGenericMethodDefinition && m.GetParameters()
+                    .Length == 0
+            )
+                .MakeGenericMethod(connectionServiceType!!)
+            let connectionService object? = activateMethod.Invoke(session, nil)
+            let field FieldInfo? = connectionServiceType!!.GetField(
+                fieldName,
+                BindingFlags.NonPublic | BindingFlags.Instance
+            )
+            return cast[System.Collections.IEnumerable](field!!.GetValue(connectionService)!!).Cast[object]().Count()
+        }
 
         /// Installs a test hook on the client's internal ConnectionService that deterministically
         /// reproduces the channel-open cancellation race. The internal hook is reached via
