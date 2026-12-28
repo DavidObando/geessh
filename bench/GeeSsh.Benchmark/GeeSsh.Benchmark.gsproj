@@ -1,4 +1,4 @@
-<Project Sdk="Gsharp.NET.Sdk/0.6.174">
+<Project Sdk="Gsharp.NET.Sdk">
 
 	<PropertyGroup>
 		<AssemblyName>GeeSsh.Benchmark</AssemblyName>

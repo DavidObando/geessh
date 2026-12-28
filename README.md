@@ -34,7 +34,8 @@ migration tool, followed by manual fixes where the translation needed help.
 
 ## Requirements
  - [.NET 11 SDK](https://dotnet.microsoft.com/download) (see [global.json](global.json))
- - The G# SDK (`Gsharp.NET.Sdk`) is restored automatically from nuget.org.
+ - The G# SDK (`Gsharp.NET.Sdk`) is restored automatically from nuget.org. Its version is pinned
+   once for all projects in the `msbuild-sdks` section of [global.json](global.json).
 
 ## Build and test
 
@@ -45,6 +46,22 @@ dotnet test test/GeeSsh.Test/GeeSsh.Test.gsproj -c Release
 
 Some interop tests launch the OpenSSH `ssh`/`sshd` executables and are skipped when they
 are not available.
+
+## Releases
+
+Versions come from [Nerdbank.GitVersioning](https://github.com/dotnet/Nerdbank.GitVersioning) and
+[version.json](version.json). To publish a release, push a `v*` tag that matches the version
+`dotnet nbgv get-version -v SimpleVersion` reports for the tagged commit on `main`, for example
+`v1.0.3`, or `v1.0.3-beta.1` for a prerelease:
+
+```sh
+dotnet tool restore
+tag="v$(dotnet nbgv get-version -v SimpleVersion)"
+git tag "$tag" && git push origin "$tag"
+```
+
+The tag build packs `GeeSsh`, `GeeSsh.Keys`, and `GeeSsh.Tcp`, verifies them, pushes them to
+nuget.org with trusted publishing, and publishes a GitHub release with the packages attached.
 
 ## License
 [MIT](LICENSE)

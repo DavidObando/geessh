@@ -3,12 +3,22 @@ name: Build
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
   workflow_dispatch:
 
+# Cancel superseded PR runs while keeping main and v* tag runs non-cancellable.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
   build:
@@ -18,10 +28,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-
-    env:
-      DOTNET_NOLOGO: true
-      DOTNET_CLI_TELEMETRY_OPTOUT: true
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,11 +42,40 @@ jobs:
       - name: Restore
         run: dotnet restore GeeSsh.slnx
 
+      - name: Require clean tagged release sources
+        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          test -z "$(git status --porcelain --untracked-files=normal)" || { echo "Release checkout is dirty" >&2; exit 1; }
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "$GITHUB_REF_NAME^{commit}")"
+
+      - name: Show Nerdbank.GitVersioning version
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          dotnet tool restore
+          dotnet nbgv get-version
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            simple_version=$(dotnet nbgv get-version -v SimpleVersion)
+            kind=$(python3 build/release-publish.py tag-kind "$GITHUB_REF_NAME")
+            if [ "$kind" = none ] || [[ "$GITHUB_REF_NAME" != "v${simple_version}" && "$GITHUB_REF_NAME" != "v${simple_version}-"* ]]; then
+              echo "error: tag '$GITHUB_REF_NAME' does not match Nerdbank.GitVersioning SimpleVersion 'v${simple_version}'" >&2
+              exit 1
+            fi
+          fi
+          {
+            echo "### Nerdbank.GitVersioning"
+            echo ''
+            echo '```'
+            dotnet nbgv get-version
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Check formatting
         if: matrix.os == 'ubuntu-latest'
         shell: bash
         run: |
-          sdk_version=$(grep -o 'Gsharp.NET.Sdk/[0-9.]*' src/GeeSsh/GeeSsh.gsproj | cut -d/ -f2)
+          sdk_version=$(jq -r '."msbuild-sdks"."Gsharp.NET.Sdk"' global.json)
           dotnet "$HOME/.nuget/packages/gsharp.net.sdk/$sdk_version/tools/formatter/gsfmt.dll" --check src test bench
 
       - name: Build
@@ -62,11 +97,123 @@ jobs:
 
       - name: Pack
         if: matrix.os == 'ubuntu-latest'
-        run: dotnet pack GeeSsh.slnx -c Release --no-build
+        run: |
+          rm -rf out/pkg
+          dotnet pack GeeSsh.slnx -c Release --no-build
+
+      - name: Verify the packed NuGet packages
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 build/release-publish.py verify --nuget-only --nupkgs out/pkg --expected-commit "$(git rev-parse HEAD)"
 
       - name: Upload packages
         if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: packages
+          name: nuget-packages
           path: out/pkg/*nupkg
+
+  publish-verify:
+    needs: [build]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+      prerelease: ${{ steps.verify.outputs.prerelease }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download NuGet packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuget-packages
+          path: ./nupkgs
+
+      - name: Verify the release artifacts and tag
+        id: verify
+        run: |
+          commit="$(git rev-parse "$GITHUB_REF_NAME^{commit}")"
+          test "$commit" = "$(git rev-parse HEAD)"
+          python3 build/release-publish.py verify --nupkgs ./nupkgs --tag "$GITHUB_REF_NAME" --expected-commit "$commit"
+
+  publish-github-release:
+    needs: [publish-verify]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.publish-verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download NuGet packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuget-packages
+          path: ./nupkgs
+
+      # The release stays a draft until publish-finalize. view || create and upload --clobber make a re-run safe.
+      - name: Create or update the draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.publish-verify.outputs.prerelease }}
+        run: |
+          flags=(--draft --generate-notes --title "$GITHUB_REF_NAME" --verify-tag)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+          gh release upload "$GITHUB_REF_NAME" ./nupkgs/*.nupkg ./nupkgs/*.snupkg --repo "$GITHUB_REPOSITORY" --clobber
+
+  publish-nuget:
+    needs: [publish-verify]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.publish-verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      # nuget.org trusted publishing: id-token: write lets NuGet/login get a GitHub OIDC token.
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download NuGet packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuget-packages
+          path: ./nupkgs
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Get a short-lived nuget.org API key (trusted publishing)
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: david-obando
+
+      - name: Push GeeSsh, GeeSsh.Keys, and GeeSsh.Tcp to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: python3 build/release-publish.py nuget-push --nupkgs ./nupkgs
+
+  publish-finalize:
+    needs: [publish-verify, publish-github-release, publish-nuget]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.publish-verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check every destination and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 build/release-publish.py finalize \
+            --tag "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --version "${{ needs.publish-verify.outputs.version }}" \
+            --prerelease "${{ needs.publish-verify.outputs.prerelease }}" \
+            --github-release "${{ needs.publish-github-release.result }}" \
+            --nuget "${{ needs.publish-nuget.result }}"
