@@ -514,6 +514,62 @@ open class ReconnectTests : IDisposable {
     }
 
     @Fact
+    async func SendDuringRejectedReconnectKeepsOrder() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ReconnectTests.Timeout)
+        await WaitUntilReconnectEnabled().WithTimeout(ReconnectTests.Timeout)
+        let (serverChannel, clientChannel) = await InitializeChannelPairAsync(withCompletions: false)
+        let serverReceived = List[uint8]()
+        let serverReceivedTwo = TaskCompletionSource[bool](TaskCreationOptions.RunContinuationsAsynchronously)
+        serverChannel.DataReceived += (sender object?, data GeeSsh.Buffer) -> {
+            var data = data
+            lock serverReceived {
+                serverReceived.AddRange(data.Copy().Array)
+                if serverReceived.Count >= 2 {
+                    serverReceivedTwo.TrySetResult(true)
+                }
+            }
+        }
+        this.sessionPair.Disconnect()
+        await this.clientDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
+        await this.serverDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
+        await TestTaskExtensions.WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
+            .WithTimeout(ReconnectTests.Timeout)
+        // Make the first reconnect attempt fail, and send while it is in progress.
+        this.reconnectableSessions.Clear()
+        let rejectingServerSession = SshServerSession(
+            SshSessionConfiguration.DefaultWithReconnect,
+            this.reconnectableSessions,
+            this.sessionPair.ServerTrace
+        )
+        rejectingServerSession.Credentials = []IKeyPair{this.sessionPair.ServerKey}
+        let (newServerStream, newClientStream) = FullDuplexStream.CreatePair()
+        this.sessionPair.ServerStream = MockNetworkStream(newServerStream)
+        this.sessionPair.ClientStream = MockNetworkStream(newClientStream)
+        let reconnectTask = this.clientSession.ReconnectAsync(this.sessionPair.ClientStream)
+        await clientChannel.SendAsync([]uint8{1}, cancellation).WithTimeout(ReconnectTests.Timeout)
+        Assert.False(reconnectTask.IsCompleted)
+        let serverConnectTask = rejectingServerSession.ConnectAsync(this.sessionPair.ServerStream)
+        let reconnectException = await Assert.ThrowsAsync[SshReconnectException](
+            () -> reconnectTask.WithTimeout(ReconnectTests.Timeout)
+        )
+        Assert.Equal(SshReconnectFailureReason.SessionNotFound, reconnectException.FailureReason)
+        await serverConnectTask.WithTimeout(ReconnectTests.Timeout)
+        // Send after the failed attempt, then reconnect for real.
+        await clientChannel.SendAsync([]uint8{2}, cancellation).WithTimeout(ReconnectTests.Timeout)
+        // The rejecting session registered itself as reconnectable; restore the original one.
+        rejectingServerSession.Dispose()
+        lock this.reconnectableSessions {
+            this.reconnectableSessions.Clear()
+            this.reconnectableSessions.Add(this.serverSession)
+        }
+        await ReconnectAsync(waitUntilDisconnected: false)
+        await serverReceivedTwo.Task.WithTimeout(ReconnectTests.Timeout)
+        lock serverReceived {
+            Assert.Equal([]uint8{1, 2}, serverReceived.ToArray())
+        }
+    }
+
+    @Fact
     async func AcceptChannelOnServerReconnect() {
         await this.sessionPair.ConnectAsync().WithTimeout(ReconnectTests.Timeout)
         await WaitUntilReconnectEnabled().WithTimeout(ReconnectTests.Timeout)
