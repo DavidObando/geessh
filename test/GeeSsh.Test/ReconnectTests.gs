@@ -267,13 +267,15 @@ open class ReconnectTests : IDisposable {
         cast[IDisposable](this.sessionPair.ClientStream).Dispose()
         await this.clientDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
         Assert.False(this.serverDisconnectedCompletion.Task.IsCompleted)
-        var sendDuringReconnectTask Task? = nil
+        let sendDuringReconnectStarted = TaskCompletionSource[Task](TaskCreationOptions.RunContinuationsAsynchronously)
         this.serverSession.Disconnected += (sender object?, e EventArgs) -> {
-            sendDuringReconnectTask = serverChannel.SendAsync([]uint8{1}, cancellation)
+            sendDuringReconnectStarted.TrySetResult(serverChannel.SendAsync([]uint8{1}, cancellation))
         }
         await ReconnectAsync(waitUntilDisconnected: false)
-        Assert.NotNull(sendDuringReconnectTask)
-        await sendDuringReconnectTask!!.WithTimeout(ReconnectTests.Timeout)
+        // The session marks itself disconnected before raising Disconnected, so the handover (and
+        // ReconnectAsync) can complete before the handler has run.
+        let sendDuringReconnectTask = await sendDuringReconnectStarted.Task.WithTimeout(ReconnectTests.Timeout)
+        await sendDuringReconnectTask.WithTimeout(ReconnectTests.Timeout)
         await serverChannel.SendAsync([]uint8{2}, cancellation).WithTimeout(ReconnectTests.Timeout)
         await clientReceivedTwo.Task.WithTimeout(ReconnectTests.Timeout)
         lock clientReceived {
