@@ -2,5 +2,8 @@
 	"sdk": {
 		"version": "11.0.100",
 		"rollForward": "latestFeature"
+	},
+	"msbuild-sdks": {
+		"Gsharp.NET.Sdk": "0.6.174"
 	}
 }
