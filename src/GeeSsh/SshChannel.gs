@@ -168,6 +168,7 @@ open class SshChannel : IDisposable {
                 throw ArgumentException("Maximum window size cannot be less than maximum packet size.", "value")
             }
             this.maxWindowSize = value
+            this.windowSize = value
         }
     }
 

@@ -443,6 +443,38 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         await SendDataFromClientToServerChannelAsync(data, channels.Client, channels.Server)
     }
 
+    @Theory
+    @InlineData(uint32(65536), uint32(65536))
+    @InlineData(uint32(65536), uint32(5242880))
+    @InlineData(uint32(5242880), uint32(65536))
+    async func SendChannelDataWithNonDefaultWindowSize(clientMaxWindowSize uint32, serverMaxWindowSize uint32) {
+        let channels = await OpenClientChannelAsync(clientMaxWindowSize, serverMaxWindowSize)
+        await SendAndReceiveWithTimeoutAsync(channels.Client, channels.Server, int(serverMaxWindowSize) * 2 + 1)
+        await SendAndReceiveWithTimeoutAsync(channels.Server, channels.Client, int(clientMaxWindowSize) * 2 + 1)
+    }
+
+    private async func SendAndReceiveWithTimeoutAsync(sender SshChannel, receiver SshChannel, dataSize int) {
+        let data = [dataSize]uint8
+        for var i = 0; i < data.Length; i++ {
+            data[i] = uint8((i & 0xFF))
+        }
+        let receivingStream = MemoryStream()
+        let receivedCompletion = TaskCompletionSource[[]uint8]()
+        let handler EventHandler[GeeSsh.Buffer] = (s object?, bytes GeeSsh.Buffer) -> {
+            var bytes = bytes
+            receivingStream.Write(bytes.Array, bytes.Offset, bytes.Count)
+            if receivingStream.Length >= int64(dataSize) {
+                receivedCompletion.TrySetResult(receivingStream.ToArray())
+            }
+            receiver.AdjustWindow(uint32(bytes.Count))
+        }
+        receiver.DataReceived += handler
+        await sender.SendAsync(data, this.timeoutToken).WithTimeout(ChannelTests.Timeout)
+        let receivedData = await receivedCompletion.Task.WithTimeout(ChannelTests.Timeout)
+        receiver.DataReceived -= handler
+        Assert.Equal(data, receivedData)
+    }
+
     @Fact
     async func SendIncreasingChannelData() {
         // This test is designed to catch bugs related to expanding send/receive buffers.
