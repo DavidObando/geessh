@@ -216,6 +216,33 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
     }
 
     @Fact
+    async func SendBeforeOpenCompletesFailsWhenOpenRejected() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        var sendTask Task? = nil
+        var closeTask Task? = nil
+        this.serverSession.ChannelOpening += (sender object?, e SshChannelOpeningEventArgs) -> {
+            sendTask = e.Channel.SendAsync(GeeSsh.Buffer(4), CancellationToken.None)
+            closeTask = e.Channel.CloseAsync()
+            e.FailureReason = SshChannelOpenFailureReason.ConnectFailed
+            return
+        }
+        await Assert.ThrowsAsync[SshChannelException](
+            async () -> {
+                await this.clientSession.OpenChannelAsync().WithTimeout(ChannelTests.Timeout)
+                return
+            }
+        )
+        Assert.NotNull(sendTask)
+        await Assert.ThrowsAsync[ObjectDisposedException](
+            async () -> {
+                await cast[Task](sendTask).WithTimeout(ChannelTests.Timeout)
+                return
+            }
+        )
+        await cast[Task](closeTask).WithTimeout(ChannelTests.Timeout)
+    }
+
+    @Fact
     async func OpenChannelRejectedLocallyClosesChannel() {
         await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
         let serverChannelTask = this.serverSession.AcceptChannelAsync()
