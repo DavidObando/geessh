@@ -73,6 +73,8 @@ open class StreamTests : IDisposable {
         clientStream.Write(ReadOnlySpan[uint8]([0]uint8))
         await clientStream.WriteAsync([0]uint8, 0, 0)
         await clientStream.WriteAsync(ReadOnlyMemory[uint8]([0]uint8))
+        Assert.Throws[ArgumentOutOfRangeException](() -> clientStream.Write([1]uint8, 2, 0))
+        await Assert.ThrowsAsync[ArgumentOutOfRangeException](() -> clientStream.WriteAsync([1]uint8, 2, 0))
         let data = [3]uint8{1, 2, 3}
         await clientStream.WriteAsync(data, 0, data.Length)
         let buffer = [data.Length]uint8

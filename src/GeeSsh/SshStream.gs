@@ -153,6 +153,7 @@ open class SshStream : Stream {
             throw ArgumentNullException("buffer")
         }
         CheckDisposed()
+        Stream.ValidateBufferArguments(buffer, offset, count)
         if count == 0 {
             // A zero-length write is a no-op; it must not be sent as EOF.
             return
@@ -166,6 +167,7 @@ open class SshStream : Stream {
             throw ArgumentNullException("buffer")
         }
         CheckDisposed()
+        Stream.ValidateBufferArguments(buffer, offset, count)
         if count == 0 {
             return
         }
