@@ -195,7 +195,10 @@ open class SshServerSession : SshSession {
         if messagesToResend == nil {
             // Messages are not available from requested sequence number.
             // Restore the current session protocol and put the old session back in the collection.
-            await reconnectSession.SetReconnectingAsync(false, cancellation).ConfigureAwait(false)
+            // Messages queued since reconnecting started go to the old protocol, which keeps them
+            // in order with later messages to be re-sent after a later reconnect.
+            await reconnectSession.ContinueSendBlockedMessagesAfterReconnectAsync(CancellationToken.None)
+                .ConfigureAwait(false)
             lock reconnectableSessions {
                 reconnectableSessions.Add(reconnectSession)
             }

@@ -276,6 +276,11 @@ open class SshClientSession : SshSession {
         }
         try {
             await this.ReconnectInternalAsync(stream, cancellation).ConfigureAwait(false)
+        } catch (Exception) {
+            // Send any messages queued during the failed attempt on the restored protocol, which
+            // keeps them in order with later messages to be re-sent after a later reconnect.
+            await ContinueSendBlockedMessagesAfterReconnectAsync(CancellationToken.None).ConfigureAwait(false)
+            rethrow
         } finally {
             Reconnecting = false
         }
