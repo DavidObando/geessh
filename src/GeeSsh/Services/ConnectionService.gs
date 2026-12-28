@@ -41,6 +41,10 @@ internal open class ConnectionService : SshService {
     private let channels IDictionary[uint32, SshChannel]
     private let nonAcceptedChannels IDictionary[uint32, SshChannel]
     private let pendingChannels IDictionary[uint32, PendingChannel]
+    /// IDs of channel opens that were cancelled by the opener after the open request may have
+    /// been sent. They are kept until the peer responds, so that a late confirmation is answered
+    /// by closing the channel rather than being treated as an unsolicited (protocol-error) response.
+    private let cancelledChannels HashSet[uint32]
     private let pendingAcceptChannels IDictionary[string, IList[TaskCompletionSource[SshChannel]]]
     private var disposed bool
     private var channelCounter int64 = -1
@@ -56,6 +60,7 @@ internal open class ConnectionService : SshService {
         this.channels = Dictionary[uint32, SshChannel]()
         this.nonAcceptedChannels = Dictionary[uint32, SshChannel]()
         this.pendingChannels = Dictionary[uint32, PendingChannel]()
+        this.cancelledChannels = HashSet[uint32]()
         this.pendingAcceptChannels = Dictionary[string, IList[TaskCompletionSource[SshChannel]]]()
     }
 
@@ -131,26 +136,44 @@ internal open class ConnectionService : SshService {
             throw InvalidOperationException("Maximum number of channels reached.")
         }
         openMessage.SenderChannel = channelId
+        let pendingChannel = PendingChannel(openMessage, completionSource)
         lock this.lockObject {
             if this.disposed {
                 throw this.closedException ?? ObjectDisposedException(Session.ToString(), "Session closed.")
             }
             // Add pending channel before registering cancellation because the delegate may fire immediately
             // if the cancellation is already cancelled, and that will remove the channelId from the pendingChannels.
-            let pendingChannel = PendingChannel(openMessage, completionSource)
             this.pendingChannels.Add(channelId, pendingChannel)
             pendingChannel.CancellationRegistration = cancellation.Register(
                 () -> {
+                    var cancelled = false
                     lock this.lockObject {
                         if this.pendingChannels.Remove(channelId) {
-                            pendingChannel.CancellationRegistration.Dispose()
-                            completionSource.TrySetCanceled(cancellation)
+                            // The open request may already have been sent; remember the ID so a
+                            // late response from the peer can be handled gracefully.
+                            this.cancelledChannels.Add(channelId)
+                            cancelled = true
                         }
+                    }
+                    if cancelled {
+                        completionSource.TrySetCanceled(cancellation)
                     }
                 }
             )
         }
-        await Session.SendMessageAsync(openMessage, cancellation).ConfigureAwait(false)
+        try {
+            await Session.SendMessageAsync(openMessage, cancellation).ConfigureAwait(false)
+        } catch (OperationCanceledException) {
+            // The open request was not sent, so no response will arrive for it. Dispose the
+            // registration first (outside the lock, since it waits for an in-flight callback that
+            // acquires the lock) so the callback cannot re-add the ID after it is removed here.
+            pendingChannel.CancellationRegistration.Dispose()
+            lock this.lockObject {
+                this.pendingChannels.Remove(channelId)
+                this.cancelledChannels.Remove(channelId)
+            }
+            rethrow
+        }
         return channelId
     }
 
@@ -409,6 +432,7 @@ internal open class ConnectionService : SshService {
         var completionSource TaskCompletionSource[SshChannel]? = nil
         var openMessage ChannelOpenMessage
         var cancellationRegistration = default(CancellationTokenRegistration)
+        var cancelledChannel = false
         lock this.lockObject {
             if this.pendingChannels.TryGetValue(message.RecipientChannel, out var pendingChannel) {
                 openMessage = pendingChannel.OpenMessage
@@ -422,6 +446,8 @@ internal open class ConnectionService : SshService {
                 // makes the callback a no-op, so deferring the dispose is safe.
                 cancellationRegistration = pendingChannel.CancellationRegistration
                 this.pendingChannels.Remove(message.RecipientChannel)
+            } else if this.cancelledChannels.Remove(message.RecipientChannel) {
+                cancelledChannel = true
             } else if this.channels.ContainsKey(message.RecipientChannel) {
                 throw SshConnectionException("Duplicate channel confirmation.", SshDisconnectReason.ProtocolError)
             } else {
@@ -430,23 +456,37 @@ internal open class ConnectionService : SshService {
                     SshDisconnectReason.ProtocolError
                 )
             }
-            // Save a copy of the message because its buffer will be overwritten by the next receive.
-            message = message.ConvertTo[ChannelOpenConfirmationMessage](copy: true)
-            channel = SshChannel(
-                this,
-                openMessage.ChannelType ?? SshChannel.SessionChannelType,
-                channelId: message.RecipientChannel,
-                remoteChannelId: message.SenderChannel,
-                remoteMaxWindowSize: message.MaxWindowSize,
-                remoteMaxPacketSize: message.MaxPacketSize,
-                openMessage,
-                message
+            if !cancelledChannel {
+                // Save a copy of the message because its buffer will be overwritten by the next receive.
+                message = message.ConvertTo[ChannelOpenConfirmationMessage](copy: true)
+                channel = SshChannel(
+                    this,
+                    openMessage.ChannelType ?? SshChannel.SessionChannelType,
+                    channelId: message.RecipientChannel,
+                    remoteChannelId: message.SenderChannel,
+                    remoteMaxWindowSize: message.MaxWindowSize,
+                    remoteMaxPacketSize: message.MaxPacketSize,
+                    openMessage,
+                    message
+                )
+                // Set the channel max window size property to match the value sent in the open message,
+                // and lock it to prevent any further changes.
+                channel.MaxWindowSize = openMessage.MaxWindowSize
+                channel.IsMaxWindowSizeLocked = true
+                this.channels.Add(channel.ChannelId, channel)
+            }
+        }
+        if cancelledChannel {
+            // The opener cancelled this channel open after the request was sent. Close the
+            // channel the peer just opened instead of failing the whole session.
+            Session.Trace.TraceEvent(
+                TraceEventType.Verbose,
+                SshTraceEventIds.ChannelOpenFailed,
+                "$Session closing channel ${message.RecipientChannel} confirmed after its open was cancelled."
             )
-            // Set the channel max window size property to match the value sent in the open message,
-            // and lock it to prevent any further changes.
-            channel.MaxWindowSize = openMessage.MaxWindowSize
-            channel.IsMaxWindowSizeLocked = true
-            this.channels.Add(channel.ChannelId, channel)
+            await Session.SendMessageAsync(ChannelCloseMessage{RecipientChannel: message.SenderChannel}, cancellation)
+                .ConfigureAwait(false)
+            return
         }
         cancellationRegistration.Dispose()
         let args = SshChannelOpeningEventArgs(openMessage, channel, isRemoteRequest: false)
@@ -481,6 +521,9 @@ internal open class ConnectionService : SshService {
                 // (which also acquires this.lockObject). See HandleMessageAsync above.
                 cancellationRegistration = pendingChannel.CancellationRegistration
                 this.pendingChannels.Remove(message.RecipientChannel)
+            } else {
+                // A failure response to an open that was already cancelled needs no further action.
+                this.cancelledChannels.Remove(message.RecipientChannel)
             }
         }
         cancellationRegistration.Dispose()
