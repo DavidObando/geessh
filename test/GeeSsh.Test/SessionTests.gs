@@ -69,6 +69,35 @@ open class SessionTests : IDisposable {
     }
 
     @Fact
+    async func ConcurrentDisposeTearsDownOnce() {
+        let blockingStream = CloseBlockingStream(this.sessionPair.ServerStream)
+        this.sessionPair.ServerStream = blockingStream
+        await this.sessionPair.ConnectAsync(authenticate: false).WithTimeout(SessionTests.Timeout)
+        // The first Dispose blocks while closing the stream, in the middle of the teardown.
+        let firstDispose = Task.Run(
+            () -> {
+                this.serverSession.Dispose()
+            }
+        )
+        await blockingStream.CloseStarted.Task.WithTimeout(SessionTests.Timeout)
+        // A concurrent Dispose must not repeat the teardown, which disposes the protocol again.
+        await Task.Run(
+            () -> {
+                blockingStream.InTrackedCall.Value = true
+                try {
+                    this.serverSession.Dispose()
+                } finally {
+                    blockingStream.InTrackedCall.Value = false
+                }
+            }
+        )
+            .WithTimeout(SessionTests.Timeout)
+        Assert.Equal(0, blockingStream.TrackedCloseCount)
+        blockingStream.AllowClose.Set()
+        await firstDispose.WithTimeout(SessionTests.Timeout)
+    }
+
+    @Fact
     async func CloseSessionStream() {
         await this.sessionPair.ConnectAsync(authenticate: false).WithTimeout(SessionTests.Timeout)
         this.sessionPair.ServerStream.Close()
@@ -908,6 +937,33 @@ open class SessionTests : IDisposable {
                 .Cast[T]()
                 .FirstOrDefault((a T) -> a?.Name == name) ??
                 throw ArgumentException("Algorithm not found: $name")
+        }
+    }
+
+    /// A stream whose first close blocks until (cref:AllowClose) is set.
+    private class CloseBlockingStream : MockNetworkStream {
+        init(underlyingStream System.IO.Stream) : base(underlyingStream) { }
+
+        let CloseStarted TaskCompletionSource[bool] = TaskCompletionSource[bool](
+            TaskCreationOptions.RunContinuationsAsynchronously
+        )
+        let AllowClose ManualResetEventSlim = ManualResetEventSlim(false)
+        /// Set during a call whose stream closes are counted in (cref:TrackedCloseCount).
+        let InTrackedCall ThreadLocal[bool] = ThreadLocal[bool]()
+        private var closeCount int32
+        private var trackedCloseCount int32
+
+        prop TrackedCloseCount int32 -> Volatile.Read(&this.trackedCloseCount)
+
+        protected override func Dispose(disposing bool) {
+            if disposing && InTrackedCall.Value {
+                Interlocked.Increment(&this.trackedCloseCount)
+            }
+            if disposing && Interlocked.Increment(&this.closeCount) == 1 {
+                CloseStarted.TrySetResult(true)
+                AllowClose.Wait(SessionTests.Timeout)
+            }
+            base.Dispose(disposing)
         }
     }
 }

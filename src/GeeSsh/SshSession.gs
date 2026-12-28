@@ -162,6 +162,7 @@ open class SshSession : IDisposable {
     }
 
     internal prop Protocol SshProtocol?
+    private var disposed int32
     internal prop Reconnecting bool
     internal prop Algorithms SshSessionAlgorithms? -> Protocol?.Algorithms
 
@@ -638,6 +639,11 @@ open class SshSession : IDisposable {
                     Trace.TraceEvent(TraceEventType.Verbose, SshTraceEventIds.SessionClosing, "${this} Close()")
                     Closed?(this, SshSessionClosedEventArgs(closedEx.DisconnectReason, closedEx.Message, closedEx))
                 }
+            }
+            // Run the teardown once. Dispose can be called concurrently, for example by the
+            // application while the receive loop closes the session after a disconnection.
+            if Interlocked.Exchange(&this.disposed, 1) != 0 {
+                return
             }
             InvokeRequestHandler(nil, nil, closedEx)
             this.connectCompletionSource?.TrySetException(closedEx)

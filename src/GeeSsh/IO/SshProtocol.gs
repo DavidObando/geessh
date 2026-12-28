@@ -25,6 +25,7 @@ internal class SshProtocol : IDisposable {
     private let config SshSessionConfiguration
     private let metrics SessionMetrics
     private let sessionSemaphore SemaphoreSlim
+    private var disposed int32
     private let trace TraceSource
     private var inboundPacketSequence uint64
     private var outboundPacketSequence uint64
@@ -601,6 +602,9 @@ internal class SshProtocol : IDisposable {
     }
 
     func Dispose() {
+        if Interlocked.Exchange(&this.disposed, 1) != 0 {
+            return
+        }
         this.Disconnect()
         Algorithms?.Dispose()
         // SemaphoreSlim.Dispose() is not thread-safe and may cause WaitAsync(CancellationToken) not being cancelled
