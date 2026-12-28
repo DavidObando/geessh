@@ -188,7 +188,8 @@ open class LocalPortForwarder : SshService {
                         originatorEndPoint,
                         RemoteHost ?? IPAddressConversions.ToString(LocalIPAddress),
                         RemotePort ?? LocalPort,
-                        cancellation
+                        cancellation,
+                        waitForForwardedPort: this.channelType == PortForwardingService.PortForwardChannelType
                     )
                         .ConfigureAwait(false)
                 } catch (SshChannelException) {

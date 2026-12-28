@@ -259,6 +259,69 @@ open class PortForwardingTests : IDisposable {
         }
     }
 
+    @Fact
+    async func ForwardFromRemotePortAcceptsConnectionBeforePortIsPublished() {
+        await this.sessionPair.ConnectAsync()
+        this.sessionPair.ServerSession.Request += (_ object?, e SshRequestEventArgs[SessionRequestMessage]) -> {
+            e.IsAuthorized = e.Request is PortForwardRequestMessage
+        }
+        let serverPfs = this.sessionPair.ServerSession.ActivateService[PortForwardingService]()
+        let listenerFactory = EarlyConnectTcpListenerFactory(this.sessionPair.ServerStream)
+        serverPfs.TcpListenerFactory = listenerFactory
+        let localServer = TcpListener(IPAddress.Loopback, TestPort2)
+        localServer.Start()
+        try {
+            let acceptTask = localServer.AcceptTcpClientAsync()
+            let forwarder = await this
+                .sessionPair
+                .ClientSession
+                .ForwardFromRemotePortAsync(IPAddress.Loopback, TestPort1, "localhost", TestPort2)
+                .WithTimeout(PortForwardingTests.Timeout)
+            Assert.NotNull(forwarder)
+            // The connection made before the port was published must still be forwarded.
+            let localClient = await acceptTask.WithTimeout(PortForwardingTests.Timeout)
+            await WriteAndReadAsync(localClient.GetStream(), listenerFactory.EarlyClient!!.GetStream(), 100)
+            localClient.Dispose()
+            listenerFactory.EarlyClient!!.Dispose()
+        } finally {
+            localServer.Stop()
+        }
+    }
+
+    // Connects a client as soon as the forwarding listener starts, and delays the server's outgoing
+    // messages, so the connection is accepted before the forwarded port is published.
+    private class EarlyConnectTcpListenerFactory : ITcpListenerFactory {
+        private let serverStream MockNetworkStream
+
+        init(serverStream MockNetworkStream) {
+            this.serverStream = serverStream
+        }
+
+        prop EarlyClient TcpClient? {
+            get;
+            private set;
+        }
+
+        async func CreateTcpListenerAsync(
+            remotePort int32?,
+            localIPAddress IPAddress,
+            localPort int32,
+            canChangeLocalPort bool,
+            trace TraceSource,
+            cancellation CancellationToken
+        ) TcpListener {
+            let listener = TcpListener(localIPAddress, localPort)
+            listener.Start()
+            if this.EarlyClient == nil {
+                let client = TcpClient(localIPAddress.AddressFamily)
+                await client.ConnectAsync(localIPAddress, (cast[IPEndPoint](listener.LocalEndpoint)).Port)
+                this.EarlyClient = client
+                this.serverStream.MockLatency = 500
+            }
+            return listener
+        }
+    }
+
     @Theory
     @InlineData(true)
     @InlineData(false)
