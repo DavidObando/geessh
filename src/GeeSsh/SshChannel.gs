@@ -246,6 +246,9 @@ open class SshChannel : IDisposable {
         // Also don't send until the channel is fully opened.
         await this.sendSemaphore.WaitAsync(cancellation).ConfigureAwait(false)
         try {
+            if this.disposed {
+                throw ObjectDisposedException("SshChannel")
+            }
             var offset = 0
             var count = data.Count
             while count > 0 {
@@ -288,6 +291,9 @@ open class SshChannel : IDisposable {
         }
         await this.sendSemaphore.WaitAsync(cancellation).ConfigureAwait(false)
         try {
+            if this.disposed {
+                throw ObjectDisposedException("SshChannel")
+            }
             this.sentEof = true
             let msg = ChannelEofMessage{RecipientChannel: RemoteChannelId}
             await Session.SendMessageAsync(msg, cancellation).ConfigureAwait(false)
@@ -506,8 +512,10 @@ open class SshChannel : IDisposable {
                 // Wait for any messages to complete before sending the close message.
                 await this.sendSemaphore.WaitAsync(cancellation).ConfigureAwait(false)
                 acquiredSemaphore = true
-                await Session.SendMessageAsync(ChannelCloseMessage{RecipientChannel: RemoteChannelId}, cancellation)
-                    .ConfigureAwait(false)
+                if !this.disposed {
+                    await Session.SendMessageAsync(ChannelCloseMessage{RecipientChannel: RemoteChannelId}, cancellation)
+                        .ConfigureAwait(false)
+                }
             } catch (ObjectDisposedException) {
                 // The session was already closed.
 
@@ -667,6 +675,8 @@ open class SshChannel : IDisposable {
         }
         this.disposed = true
         ReleaseSendingWindow()
+        // Wake anything waiting for the channel to open; waiters see `disposed` and re-release.
+        this.sendSemaphore.TryRelease()
         CancelPendingRequests()
         this.connectionService.RemoveChannel(this)
         // SemaphoreSlim.Dispose() is not thread-safe and may cause WaitAsync(CancellationToken) not being cancelled
