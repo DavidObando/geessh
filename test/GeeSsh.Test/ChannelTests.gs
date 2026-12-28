@@ -16,6 +16,7 @@ import System.Threading
 import System.Threading.Tasks
 import SystemString = System.String
 import Xunit
+import Xunit.Abstractions
 
 open class ChannelTests : IDisposable {
     private let timeoutToken CancellationToken = if Debugger.IsAttached {
@@ -28,8 +29,10 @@ open class ChannelTests : IDisposable {
     private var sessionPair SessionPair
     private var serverSession SshServerSession
     private var clientSession SshClientSession
+    private let testOutput ITestOutputHelper
 
-    init() {
+    init(testOutput ITestOutputHelper) {
+        this.testOutput = testOutput
         InitializeSessionPair(true, true)
     }
 
@@ -42,7 +45,7 @@ open class ChannelTests : IDisposable {
         if !useClientExtensions {
             this.clientConfig.ProtocolExtensions.Remove(SshProtocolExtensionNames.OpenChannelRequest)
         }
-        this.sessionPair = SessionPair(serverConfig, clientConfig)
+        this.sessionPair = SessionPair(this.testOutput, serverConfig, clientConfig)
         this.serverSession = this.sessionPair.ServerSession
         this.clientSession = this.sessionPair.ClientSession
     }
