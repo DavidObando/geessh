@@ -57,8 +57,11 @@ class TaskChain : IDisposable {
             return
         }
         let completionSource = TaskCompletionSource[bool]()
+        var acquired = false
+        var queued = false
         try {
             await semaphore.WaitAsync(cancellation).ConfigureAwait(false)
+            acquired = true
             if runInSequenceTask != nil && (runInSequenceTask!!.IsCanceled || runInSequenceTask!!.Exception != nil) {
                 // If one task in the sequence is cancelled we have to reset runInSequenceTask
                 // so that all subsequent queueing will succeed.
@@ -73,20 +76,29 @@ class TaskChain : IDisposable {
                 }
             }
             if runInSequenceTask == nil {
-                runInSequenceTask = Task.Run(RunTaskAsync, cancellation)
+                // The cancellation token only applies to getting into the queue; once queued,
+                // the task must not be cancelled, or the tasks after it would no longer wait for
+                // the ones before it.
+                runInSequenceTask = Task.Run(RunTaskAsync, CancellationToken.None)
             } else {
                 runInSequenceTask = runInSequenceTask!!.ContinueWith(
                     (_ Task) -> RunTaskAsync(),
-                    cancellation,
+                    CancellationToken.None,
                     TaskContinuationOptions.None,
                     TaskScheduler.Default
                 )
                     .Unwrap()
             }
+            queued = true
         } catch (ex Exception) {
             onError(ex)
         } finally {
-            semaphore.TryRelease()
+            if acquired {
+                semaphore.TryRelease()
+            }
+        }
+        if !queued {
+            return
         }
         try {
             if preTask != nil {
