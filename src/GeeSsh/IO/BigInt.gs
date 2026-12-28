@@ -115,7 +115,8 @@ struct BigInt : IEquatable[BigInt] {
     /// @remarks The returned array is a copy of the internal bytes, not a reference.
     func ToByteArray(unsigned bool = false, length int32 = -1, littleEndian bool = false)[]uint8 {
         var bytes = this.ToBuffer(unsigned, length)
-        let newBytes = bytes.ToArray() // This makes a copy of the bytes.
+        // Buffer.ToArray() may return the internal array itself, so always copy.
+        let newBytes = bytes.Copy().Array
         if littleEndian {
             SwapByteOrder(newBytes)
         }
