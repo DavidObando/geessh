@@ -3,6 +3,7 @@ package GeeSsh.Test
 import GeeSsh
 import GeeSsh.Events
 import System
+import System.Threading
 import System.Threading.Tasks
 import Xunit
 
@@ -61,6 +62,42 @@ open class StreamTests : IDisposable {
             await serverStream.ReadExactlyAsync(buffer, 0, buffer.Length)
             Assert.Equal(data[i], buffer)
         }
+    }
+
+    @Fact
+    async func ZeroLengthWriteIsNoOp() {
+        await OpenChannelAsync()
+        let clientStream = SshStream(this.clientChannel)
+        let serverStream = SshStream(this.serverChannel)
+        clientStream.Write([0]uint8, 0, 0)
+        clientStream.Write(ReadOnlySpan[uint8]([0]uint8))
+        await clientStream.WriteAsync([0]uint8, 0, 0)
+        await clientStream.WriteAsync(ReadOnlyMemory[uint8]([0]uint8))
+        let data = [3]uint8{1, 2, 3}
+        await clientStream.WriteAsync(data, 0, data.Length)
+        let buffer = [data.Length]uint8
+        await serverStream.ReadExactlyAsync(buffer, 0, buffer.Length).AsTask().WithTimeout(StreamTests.Timeout)
+        Assert.Equal(data, buffer)
+    }
+
+    @Fact
+    async func EofIsStickyOnRead() {
+        await OpenChannelAsync()
+        let clientStream = SshStream(this.clientChannel)
+        let serverStream = SshStream(this.serverChannel)
+        let data = [3]uint8{1, 2, 3}
+        await clientStream.WriteAsync(data, 0, data.Length)
+        await this.clientChannel.SendAsync(GeeSsh.Buffer.Empty, CancellationToken.None)
+        let buffer = [data.Length]uint8
+        await serverStream.ReadExactlyAsync(buffer, 0, buffer.Length).AsTask().WithTimeout(StreamTests.Timeout)
+        Assert.Equal(data, buffer)
+        for var i = 0; i < 3; i++ {
+            Assert.Equal(0, await serverStream.ReadAsync(buffer, 0, buffer.Length).WithTimeout(StreamTests.Timeout))
+        }
+        Assert.Equal(
+            0,
+            await Task.Run[int32](() -> serverStream.Read(buffer, 0, buffer.Length)).WithTimeout(StreamTests.Timeout)
+        )
     }
 
     shared {
