@@ -5,6 +5,7 @@ import System
 import System.Collections.Generic
 import System.Diagnostics
 import System.Linq
+import System.Reflection
 import System.Threading
 import System.Threading.Tasks
 import SystemObject = System.Object
@@ -77,5 +78,93 @@ open class TaskChainTests {
         // Assert
         Assert.Null(exception)
         Assert.Equal(Enumerable.Range(0, TaskCount), taskNumbers)
+    }
+
+    @Fact
+    async func RunInSequence_CancelledAfterQueueing_KeepsSequentialOrder() {
+        let timeout = TimeSpan.FromSeconds(10)
+        let syncRoot = SystemObject()
+        let started = List[int32]()
+        let firstStarted = TaskCompletionSource[bool](TaskCreationOptions.RunContinuationsAsynchronously)
+        let releaseFirst = TaskCompletionSource[bool](TaskCreationOptions.RunContinuationsAsynchronously)
+        let allDone = TaskCompletionSource[bool](TaskCreationOptions.RunContinuationsAsynchronously)
+        var exception Exception? = nil
+        let onError = (e Exception) -> {
+            exception = e
+        }
+        await TaskChain.RunInSequence(
+            async () -> {
+                lock syncRoot {
+                    started.Add(1)
+                }
+                firstStarted.TrySetResult(true)
+                await releaseFirst.Task
+            },
+            onError,
+            CancellationToken.None
+        )
+        await firstStarted.Task.WithTimeout(timeout)
+        using let cancellationSource = CancellationTokenSource()
+        await TaskChain.RunInSequence(
+            func () Task {
+                lock syncRoot {
+                    started.Add(2)
+                }
+                return Task.CompletedTask
+            },
+            onError,
+            cancellationSource.Token
+        )
+        cancellationSource.Cancel()
+        await TaskChain.RunInSequence(
+            func () Task {
+                lock syncRoot {
+                    started.Add(3)
+                }
+                allDone.TrySetResult(true)
+                return Task.CompletedTask
+            },
+            onError,
+            CancellationToken.None
+        )
+        // Give a wrongly scheduled task the chance to run while the first one is still blocked.
+        await Task.Delay(200)
+        lock syncRoot {
+            Assert.Equal([]int32{1}, started)
+        }
+        releaseFirst.SetResult(true)
+        await allDone.Task.WithTimeout(timeout)
+        Assert.Null(exception)
+        Assert.Equal([]int32{1, 2, 3}, started)
+    }
+
+    @Fact
+    async func RunInSequence_AlreadyCancelled_DoesNotRunOrOverReleaseSemaphore() {
+        using let cancellationSource = CancellationTokenSource()
+        cancellationSource.Cancel()
+        var exception Exception? = nil
+        var taskRan = false
+        var preTaskRan = false
+        await TaskChain.RunInSequence(
+            func () Task {
+                taskRan = true
+                return Task.CompletedTask
+            },
+            (e Exception) -> {
+                exception = e
+            },
+            func () Task {
+                preTaskRan = true
+                return Task.CompletedTask
+            },
+            cancellationSource.Token
+        )
+        Assert.IsAssignableFrom[OperationCanceledException](exception)
+        Assert.False(preTaskRan)
+        let semaphoreField = typeof(TaskChain).GetField("semaphore", BindingFlags.NonPublic | BindingFlags.Instance)
+        let semaphore = cast[SemaphoreSlim](semaphoreField!!.GetValue(TaskChain)!!)
+        Assert.Equal(1, semaphore.CurrentCount)
+        await TaskChain.WaitForAllCurrentTasks(CancellationToken.None).WithTimeout(TimeSpan.FromSeconds(10))
+        Assert.False(taskRan)
     }
 }
