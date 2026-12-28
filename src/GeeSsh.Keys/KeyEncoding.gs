@@ -1,5 +1,3 @@
-// Copyright (c) Microsoft. All rights reserved.
-
 package GeeSsh.Keys
 
 /// Specifies how formatted key data is encoded into a string or file.

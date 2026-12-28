@@ -1,5 +1,3 @@
-// Copyright (c) Microsoft. All rights reserved.
-
 package GeeSsh.Messages
 
 /// Defines constants for standard authentication methods.

@@ -1,5 +1,3 @@
-// Copyright (c) Microsoft. All rights reserved.
-
 package GeeSsh
 
 import AuthMethods = GeeSsh.Messages.AuthenticationMethods

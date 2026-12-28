@@ -1,5 +1,3 @@
-// Copyright (c) Microsoft. All rights reserved.
-
 package GeeSsh.Keys
 
 import ECCurve = System.Security.Cryptography.ECCurve

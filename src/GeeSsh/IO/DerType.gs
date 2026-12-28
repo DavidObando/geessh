@@ -1,5 +1,3 @@
-// Copyright (c) Microsoft. All rights reserved.
-
 package GeeSsh.IO
 
 /// Defines data types supported by (cref:DerReader) and (cref:DerWriter).
