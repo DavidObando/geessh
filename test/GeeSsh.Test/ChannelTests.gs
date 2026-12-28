@@ -244,6 +244,56 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
     }
 
     @Fact
+    async func CloseWithExitStatusBeforeOpenCompletesSendsStatusAfterOpen() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        let clientClosedWithStatus = TaskCompletionSource[bool](TaskCreationOptions.RunContinuationsAsynchronously)
+        let traceListener = TestTraceListener()
+        traceListener.EventIds.Add(SshTraceEventIds.ChannelClosed)
+        traceListener.EventCallback = (id int32, message string) -> {
+            if message.Contains("status=42") {
+                clientClosedWithStatus.TrySetResult(true)
+            }
+        }
+        this.sessionPair.ClientTrace.Listeners.Add(traceListener)
+        var closeTask Task? = nil
+        this.serverSession.ChannelOpening += (sender object?, e SshChannelOpeningEventArgs) -> {
+            closeTask = e.Channel.CloseAsync(uint32(42))
+            return
+        }
+        await this.clientSession.OpenChannelAsync().WithTimeout(ChannelTests.Timeout)
+        Assert.NotNull(closeTask)
+        await cast[Task](closeTask).WithTimeout(ChannelTests.Timeout)
+        // The exit status must follow the open confirmation, or the client drops it.
+        await clientClosedWithStatus.Task.WithTimeout(ChannelTests.Timeout)
+        this.sessionPair.ClientTrace.Listeners.Remove(traceListener)
+    }
+
+    @Fact
+    async func CloseWithExitSignalBeforeOpenRejectedSendsNothing() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        let traceListener = TestTraceListener()
+        traceListener.EventIds.Add(SshTraceEventIds.ChannelRequestFailed)
+        this.sessionPair.ClientTrace.Listeners.Add(traceListener)
+        var closeTask Task? = nil
+        this.serverSession.ChannelOpening += (sender object?, e SshChannelOpeningEventArgs) -> {
+            closeTask = e.Channel.CloseAsync("TERM", "test")
+            e.FailureReason = SshChannelOpenFailureReason.ConnectFailed
+            return
+        }
+        await Assert.ThrowsAsync[SshChannelException](
+            async () -> {
+                await this.clientSession.OpenChannelAsync().WithTimeout(ChannelTests.Timeout)
+                return
+            }
+        )
+        Assert.NotNull(closeTask)
+        await cast[Task](closeTask).WithTimeout(ChannelTests.Timeout)
+        this.sessionPair.ClientTrace.Listeners.Remove(traceListener)
+        // A signal sent for the never-opened channel would arrive before the open failure.
+        Assert.Empty(traceListener.Events)
+    }
+
+    @Fact
     async func OpenChannelRejectedLocallyClosesChannel() {
         await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
         let serverChannelTask = this.serverSession.AcceptChannelAsync()

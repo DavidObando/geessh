@@ -500,6 +500,36 @@ open class SshChannel : IDisposable {
 
     /// Sends a close message over the channel and then closes the channel.
     async func CloseAsync(cancellation CancellationToken = default(CancellationToken)) {
+        await CloseWithSignalAsync(nil, cancellation).ConfigureAwait(false)
+    }
+
+    /// Sends an exit status message over the channel and then closes the channel.
+    async func CloseAsync(exitStatus uint32, cancellation CancellationToken = default(CancellationToken)) {
+        if !this.remoteClosed && !this.localClosed {
+            this.exitStatus = exitStatus
+        }
+        await CloseWithSignalAsync(ChannelSignalMessage{ExitStatus: exitStatus}, cancellation).ConfigureAwait(false)
+    }
+
+    /// Sends an exit signal message over the channel and then closes the channel.
+    async func CloseAsync(
+        exitSignal string,
+        errorMessage string?,
+        cancellation CancellationToken = default(CancellationToken)
+    ) {
+        if !this.remoteClosed && !this.localClosed {
+            this.exitSignal = exitSignal
+            this.exitErrorMessage = errorMessage
+        }
+        await CloseWithSignalAsync(
+            ChannelSignalMessage{ExitSignal: exitSignal, ErrorMessage: errorMessage},
+            cancellation
+        ).ConfigureAwait(false)
+    }
+
+    /// Sends an optional exit status or signal message and then a close message over the
+    /// channel, and closes the channel.
+    private async func CloseWithSignalAsync(signal ChannelSignalMessage?, cancellation CancellationToken) {
         if this.disposed {
             return
         }
@@ -509,10 +539,15 @@ open class SshChannel : IDisposable {
             ReleaseSendingWindow()
             var acquiredSemaphore = false
             try {
-                // Wait for any messages to complete before sending the close message.
+                // Wait for any messages to complete, and for the channel to finish opening,
+                // before sending the exit signal and close messages.
                 await this.sendSemaphore.WaitAsync(cancellation).ConfigureAwait(false)
                 acquiredSemaphore = true
                 if !this.disposed {
+                    if signal != nil {
+                        signal.RecipientChannel = RemoteChannelId
+                        await Session.SendMessageAsync(signal, cancellation).ConfigureAwait(false)
+                    }
                     await Session.SendMessageAsync(ChannelCloseMessage{RecipientChannel: RemoteChannelId}, cancellation)
                         .ConfigureAwait(false)
                 }
@@ -531,41 +566,6 @@ open class SshChannel : IDisposable {
             CancelPendingRequests()
         }
         DisposeInternal()
-    }
-
-    /// Sends an exit status message over the channel and then closes the channel.
-    async func CloseAsync(exitStatus uint32, cancellation CancellationToken = default(CancellationToken)) {
-        if !this.remoteClosed && !this.localClosed {
-            this.exitStatus = exitStatus
-            await Session.SendMessageAsync(
-                ChannelSignalMessage{RecipientChannel: RemoteChannelId, ExitStatus: exitStatus},
-                cancellation
-            )
-                .ConfigureAwait(false)
-        }
-        await CloseAsync(cancellation).ConfigureAwait(false)
-    }
-
-    /// Sends an exit signal message over the channel and then closes the channel.
-    async func CloseAsync(
-        exitSignal string,
-        errorMessage string?,
-        cancellation CancellationToken = default(CancellationToken)
-    ) {
-        if !this.remoteClosed && !this.localClosed {
-            this.exitSignal = exitSignal
-            this.exitErrorMessage = errorMessage
-            await Session.SendMessageAsync(
-                ChannelSignalMessage{
-                    RecipientChannel: RemoteChannelId,
-                    ExitSignal: exitSignal,
-                    ErrorMessage: errorMessage
-                },
-                cancellation
-            )
-                .ConfigureAwait(false)
-        }
-        await CloseAsync(cancellation).ConfigureAwait(false)
     }
 
     /// Called by the ConnectionService when a ChannelCloseMessage was received.
