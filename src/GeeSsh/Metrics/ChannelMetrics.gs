@@ -1,5 +1,3 @@
-// Copyright (c) Microsoft. All rights reserved.
-
 package GeeSsh.Metrics
 
 import System.Diagnostics

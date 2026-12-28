@@ -1,5 +1,3 @@
-// Copyright (c) Microsoft. All rights reserved.
-
 package GeeSsh.Messages
 
 @SshMessage("SSH_MSG_CHANNEL_EOF", uint8(96))

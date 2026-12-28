@@ -1,5 +1,3 @@
-// Copyright (c) Microsoft. All rights reserved.
-
 package GeeSsh
 
 /// Defines the protocol extensions supported by this implementation.

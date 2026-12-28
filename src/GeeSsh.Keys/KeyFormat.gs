@@ -1,5 +1,3 @@
-// Copyright (c) Microsoft. All rights reserved.
-
 package GeeSsh.Keys
 
 /// Specifies the format of a public or private key for importing or exporting.
