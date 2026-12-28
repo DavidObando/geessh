@@ -358,6 +358,42 @@ open class PortForwardingTests : IDisposable {
     }
 
     @Fact
+    async func ForwardFromRemotePortConnectFailedDisposesTransformedStream() {
+        await this.sessionPair.ConnectAsync()
+        this.sessionPair.ServerSession.Request += (_ object?, e SshRequestEventArgs[SessionRequestMessage]) -> {
+            e.IsAuthorized = e.Request is PortForwardRequestMessage
+        }
+        let clientPfs = this.sessionPair.ClientSession.ActivateService[PortForwardingService]()
+        let transformedStream = DisposeTrackingStream()
+        clientPfs.ForwardedPortConnecting += (_ object?, e ForwardedPortConnectingEventArgs) -> {
+            e.TransformTask = Task.FromResult[Stream?](transformedStream)
+            return
+        }
+        let forwarder RemotePortForwarder? = await this
+            .sessionPair
+            .ClientSession
+            .ForwardFromRemotePortAsync(IPAddress.Loopback, TestPort1, "127.0.0.1", TestPort2)
+        Assert.NotNull(forwarder)
+        // Nothing is listening on the local port, so connecting to it fails.
+        let remoteClient = TcpClient()
+        await remoteClient.ConnectAsync(IPAddress.Loopback, TestPort1)
+        let remoteStream = remoteClient.GetStream()
+        await AssertSocketStreamClosedAsync(remoteStream)
+        Assert.True(await transformedStream.DisposedTask.WithTimeout(PortForwardingTests.Timeout))
+    }
+
+    private class DisposeTrackingStream : MemoryStream {
+        private let disposedCompletion TaskCompletionSource[bool] = TaskCompletionSource[bool]()
+
+        prop DisposedTask Task[bool] -> this.disposedCompletion.Task
+
+        protected open override func Dispose(disposing bool) {
+            this.disposedCompletion.TrySetResult(disposing)
+            base.Dispose(disposing)
+        }
+    }
+
+    @Fact
     async func ForwardFromRemotePortCancel() {
         await this.sessionPair.ConnectAsync()
         this.sessionPair.ServerSession.Request += (_ object?, e SshRequestEventArgs[SessionRequestMessage]) -> {
