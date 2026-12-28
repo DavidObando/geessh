@@ -6,6 +6,7 @@ import System
 import System.Collections.Generic
 import System.Diagnostics
 import System.IO
+import System.Linq
 import System.Threading
 import System.Threading.Tasks
 import GeeSsh.Events
@@ -141,15 +142,42 @@ open class SshClientSession : SshSession {
         var sendRequest = false
         lock this.serviceRequests {
             if !this.serviceRequests.TryGetValue(serviceName, out completion) {
-                completion = TaskCompletionSource[bool]()
+                completion = TaskCompletionSource[bool](TaskCreationOptions.RunContinuationsAsynchronously)
                 this.serviceRequests.Add(serviceName, completion)
                 sendRequest = true
             }
         }
         if sendRequest {
-            await SendMessageAsync(ServiceRequestMessage{ServiceName: serviceName}, cancellation).ConfigureAwait(false)
+            try {
+                await SendMessageAsync(ServiceRequestMessage{ServiceName: serviceName}, cancellation).ConfigureAwait(
+                    false
+                )
+            } catch (ex Exception) {
+                // Allow a later request for the same service to retry sending.
+                lock this.serviceRequests {
+                    this.serviceRequests.Remove(serviceName)
+                }
+                completion.TrySetException(ex)
+                rethrow
+            }
         }
-        await completion.Task.ConfigureAwait(false)
+        await completion.Task.WaitAsync(cancellation).ConfigureAwait(false)
+    }
+
+    internal open override func OnClosed(ex Exception) {
+        FailServiceRequests(ex)
+        base.OnClosed(ex)
+    }
+
+    private func FailServiceRequests(ex Exception) {
+        var pendingRequests[]TaskCompletionSource[bool]
+        lock this.serviceRequests {
+            pendingRequests = this.serviceRequests.Values.ToArray()
+            this.serviceRequests.Clear()
+        }
+        for completion in pendingRequests {
+            completion.TrySetException(ex)
+        }
     }
 
     internal func HandleMessageAsync(message ServiceAcceptMessage, cancellation CancellationToken) Task {
@@ -375,6 +403,10 @@ open class SshClientSession : SshSession {
         if disposing {
             this.clientAuthCompletionSource?.TrySetException(SshConnectionException("Connection closed."))
             this.clientAuthCompletionSource = nil
+            FailServiceRequests(
+                ClosedException as SshConnectionException ??
+                    SshConnectionException("${GetType().Name} disposed.", ClosedException)
+            )
         }
         base.Dispose(disposing)
     }

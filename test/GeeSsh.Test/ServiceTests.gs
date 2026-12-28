@@ -81,6 +81,36 @@ open class ServiceTests : IDisposable {
     }
 
     @Fact
+    async func RequestUnavailableServiceFails() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ServiceTests.Timeout)
+        let ex = await Assert.ThrowsAsync[SshConnectionException](
+            () -> this.clientSession.RequestServiceAsync("unavailable-service").WithTimeout(ServiceTests.Timeout)
+        )
+        Assert.Equal(SshDisconnectReason.ServiceNotAvailable, ex.DisconnectReason)
+    }
+
+    @Fact
+    async func RequestServiceCancellation() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ServiceTests.Timeout)
+        this.sessionPair.ServerStream.MockLatency = 60000
+        using let cancellationSource = CancellationTokenSource()
+        let requestTask = this.clientSession.RequestServiceAsync(TestService1.Name, cancellationSource.Token)
+        await Task.Delay(100)
+        cancellationSource.Cancel()
+        await Assert.ThrowsAnyAsync[OperationCanceledException](() -> requestTask.WithTimeout(ServiceTests.Timeout))
+    }
+
+    @Fact
+    async func RequestServiceFailsOnDispose() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ServiceTests.Timeout)
+        this.sessionPair.ServerStream.MockLatency = 60000
+        let requestTask = this.clientSession.RequestServiceAsync(TestService1.Name)
+        await Task.Delay(100)
+        this.clientSession.Dispose()
+        await Assert.ThrowsAsync[SshConnectionException](() -> requestTask.WithTimeout(ServiceTests.Timeout))
+    }
+
+    @Fact
     async func ActivateOnSessionRequest() {
         await this.sessionPair.ConnectAsync().WithTimeout(ServiceTests.Timeout)
         Assert.DoesNotContain(this.serverSession.Services, (s SshService) -> s is TestService2)
