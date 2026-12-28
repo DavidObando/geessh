@@ -269,6 +269,62 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         Assert.NotNull(serverChannel)
     }
 
+    @Fact
+    async func LateConfirmationAfterOpenCancelClosesOnlyThatChannel() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        let openingStarted = TaskCompletionSource[bool](TaskCreationOptions.RunContinuationsAsynchronously)
+        let releaseConfirmation = TaskCompletionSource[bool](TaskCreationOptions.RunContinuationsAsynchronously)
+        var delayConfirmation = true
+        this.serverSession.ChannelOpening += (sender object?, e SshChannelOpeningEventArgs) -> {
+            if delayConfirmation {
+                delayConfirmation = false
+                openingStarted.TrySetResult(true)
+                e.OpeningTask = releaseConfirmation.Task.ContinueWith(
+                    (t Task[bool]) -> cast[ChannelMessage](ChannelOpenConfirmationMessage()),
+                    TaskScheduler.Default
+                )
+            }
+            return
+        }
+        let clientClosed = TaskCompletionSource[SshSessionClosedEventArgs](
+            TaskCreationOptions.RunContinuationsAsynchronously
+        )
+        this.clientSession.Closed += (sender object?, e SshSessionClosedEventArgs) -> {
+            clientClosed.TrySetResult(e)
+            return
+        }
+        let serverChannelTask = this.serverSession.AcceptChannelAsync()
+        using let cancellationSource = CancellationTokenSource()
+        let openTask = this.clientSession.OpenChannelAsync(default(string), cancellationSource.Token)
+        await openingStarted.Task.WithTimeout(ChannelTests.Timeout)
+        cancellationSource.Cancel()
+        await Assert.ThrowsAnyAsync[OperationCanceledException](
+            async () -> {
+                await openTask.WithTimeout(ChannelTests.Timeout)
+                return
+            }
+        )
+        // Let the server confirm the open that the client already cancelled.
+        let serverChannelClosed = TaskCompletionSource[bool](TaskCreationOptions.RunContinuationsAsynchronously)
+        releaseConfirmation.SetResult(true)
+        let serverChannel = await serverChannelTask.WithTimeout(ChannelTests.Timeout)
+        serverChannel.Closed += (sender object?, e SshChannelClosedEventArgs) -> serverChannelClosed.TrySetResult(true)
+        if serverChannel.IsClosed {
+            serverChannelClosed.TrySetResult(true)
+        }
+        // The client should close the unwanted channel rather than the whole session.
+        await serverChannelClosed.Task.WithTimeout(ChannelTests.Timeout)
+        Assert.False(clientClosed.Task.IsCompleted, "Client session should not have closed.")
+        Assert.False(this.clientSession.IsClosed)
+        Assert.False(this.serverSession.IsClosed)
+        let nextServerChannelTask = this.serverSession.AcceptChannelAsync()
+        let clientChannel = await this.clientSession.OpenChannelAsync().WithTimeout(ChannelTests.Timeout)
+        let nextServerChannel = await nextServerChannelTask.WithTimeout(ChannelTests.Timeout)
+        Assert.NotNull(clientChannel)
+        Assert.NotNull(nextServerChannel)
+        Assert.False(this.clientSession.IsClosed)
+    }
+
     @Theory
     @InlineData(false, false)
     @InlineData(false, true)
