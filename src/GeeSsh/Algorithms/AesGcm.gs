@@ -38,7 +38,7 @@ open class AesGcm : EncryptionAlgorithm {
             // The nonce is initialized from the first 12 bytes of the IV.
             // (The last 8 bytes will be incremented for every encrypt/decrypt invocation,
             // similar to CTR cipher mode.)
-            this.nonce = GeeSsh.Buffer.From(iv.Slice(0, 12).ToArray())
+            this.nonce = iv.Slice(0, 12).Copy()
             // This temporary reusable buffer stores the tag.
             this.tag = GeeSsh.Buffer(16)
         }

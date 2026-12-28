@@ -80,6 +80,38 @@ open class CryptoTests {
         Assert.True(plaintext2.SequenceEqual(plaintext))
     }
 
+    @Fact
+    func AesGcmDoesNotModifyTwelveByteIV() {
+        let alg = GetAlgorithmByName[EncryptionAlgorithm](typeof(SshAlgorithms.Encryption), "aes256-gcm@openssh.com")
+        Assert.True(alg.IsAvailable, "Algorithm not available: aes256-gcm@openssh.com")
+        let key = GeeSsh.Buffer(alg.KeyLength)
+        let iv = GeeSsh.Buffer(12)
+        let random = SshAlgorithms.Random
+        random.GetBytes(key)
+        random.GetBytes(iv)
+        let originalIV = iv.Copy().Array
+        let cipher = alg.CreateCipher(true, key, iv)
+        let decipher = alg.CreateCipher(false, key, iv)
+        let signer = (cipher as IMessageSigner)!!
+        let verifier = (decipher as IMessageVerifier)!!
+        for var p = 0; p < 2; p++ {
+            var plaintext = GeeSsh.Buffer(2 * alg.BlockLength)
+            for var i = 0; i < plaintext.Count; i++ {
+                plaintext[i] = uint8(i + p)
+            }
+            let ciphertext = GeeSsh.Buffer(plaintext.Count)
+            cipher.Transform(plaintext, ciphertext)
+            let tag = GeeSsh.Buffer(signer.DigestLength)
+            signer.Sign(plaintext, tag)
+            Assert.Equal(originalIV, iv.ToArray())
+            verifier.Verify(ciphertext, tag)
+            let plaintext2 = GeeSsh.Buffer(ciphertext.Count)
+            decipher.Transform(ciphertext, plaintext2)
+            Assert.True(plaintext2.SequenceEqual(plaintext))
+        }
+        Assert.Equal(originalIV, iv.ToArray())
+    }
+
     @Theory
     @InlineData("hmac-sha2-256")
     @InlineData("hmac-sha2-512")
