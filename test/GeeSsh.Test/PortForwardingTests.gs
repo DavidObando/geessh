@@ -12,6 +12,7 @@ import GeeSsh.Messages
 import GeeSsh.Tcp
 import GeeSsh.Tcp.Events
 import Xunit
+import Xunit.Abstractions
 import GeeSsh
 import GeeSsh.Events
 import System.IO.Compression
@@ -37,7 +38,10 @@ open class PortForwardingTests : IDisposable {
     private prop TestPort1 int32 -> this.testPorts.Value.Item1
     private prop TestPort2 int32 -> this.testPorts.Value.Item2
 
-    init() {
+    private let testOutput ITestOutputHelper
+
+    init(testOutput ITestOutputHelper) {
+        this.testOutput = testOutput
         this.sessionPair = CreateSessionPair()
     }
 
@@ -48,7 +52,7 @@ open class PortForwardingTests : IDisposable {
         if withPortForwardingServer {
             serverConfig.AddService(typeof(PortForwardingService))
         }
-        return SessionPair(serverConfig, clientConfig)
+        return SessionPair(this.testOutput, serverConfig, clientConfig)
     }
 
     func Dispose() {
