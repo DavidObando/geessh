@@ -18,6 +18,7 @@ open class SshStream : Stream {
     private var readBuffer Buffer
     private var readBufferOffset int32
     private var channelClosed bool
+    private var eofReceived bool
     private var channelClosedException Exception?
 
     init(channel SshChannel?) {
@@ -81,6 +82,9 @@ open class SshStream : Stream {
         }
         CheckDisposed()
         if this.readBuffer.Count == 0 {
+            if this.eofReceived {
+                return 0
+            }
             this.readSemaphore.Wait()
             DequeueBuffer()
         }
@@ -98,6 +102,9 @@ open class SshStream : Stream {
         }
         CheckDisposed()
         if this.readBuffer.Count == 0 {
+            if this.eofReceived {
+                return 0
+            }
             await this.readSemaphore.WaitAsync(cancellation).ConfigureAwait(false)
             DequeueBuffer()
         }
@@ -106,7 +113,10 @@ open class SshStream : Stream {
 
     private func DequeueBuffer() {
         if this.readQueue.TryDequeue(&this.readBuffer) {
-            if !this.channelClosed && this.readBuffer.Count > 0 {
+            if this.readBuffer.Count == 0 {
+                // An empty buffer marks EOF; every subsequent read returns 0.
+                this.eofReceived = true
+            } else if !this.channelClosed {
                 Channel.AdjustWindow(uint32(this.readBuffer.Count))
             }
         } else {
@@ -143,6 +153,11 @@ open class SshStream : Stream {
             throw ArgumentNullException("buffer")
         }
         CheckDisposed()
+        Stream.ValidateBufferArguments(buffer, offset, count)
+        if count == 0 {
+            // A zero-length write is a no-op; it must not be sent as EOF.
+            return
+        }
         let sendTask = Channel.SendAsync(Buffer.From(buffer, offset, count), CancellationToken.None)
         sendTask.Wait()
     }
@@ -152,6 +167,10 @@ open class SshStream : Stream {
             throw ArgumentNullException("buffer")
         }
         CheckDisposed()
+        Stream.ValidateBufferArguments(buffer, offset, count)
+        if count == 0 {
+            return
+        }
         await Channel.SendAsync(Buffer.From(buffer, offset, count), cancellation).ConfigureAwait(false)
     }
 
