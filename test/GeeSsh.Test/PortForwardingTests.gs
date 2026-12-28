@@ -859,6 +859,49 @@ open class PortForwardingTests : IDisposable {
         )
     }
 
+    @Fact
+    async func StreamToRemotePortRejectedByTransform() {
+        await this.sessionPair.ConnectAsync()
+        let serverPfs = this.sessionPair.ServerSession.ActivateService[PortForwardingService]()
+        serverPfs.ForwardedPortConnecting += (_ object?, e ForwardedPortConnectingEventArgs) -> {
+            e.TransformTask = Task.FromResult[Stream?](nil)
+            return
+        }
+        let ex = await Assert.ThrowsAsync[SshChannelException](
+            async () -> {
+                await this
+                    .sessionPair
+                    .ClientSession
+                    .StreamToRemotePortAsync("localhost", TestPort2)
+                    .WithTimeout(PortForwardingTests.Timeout)
+                return
+            }
+        )
+        Assert.Equal(SshChannelOpenFailureReason.ConnectFailed, ex.OpenFailureReason)
+        // The session must still be usable after the rejected forward.
+        let channel = await this.sessionPair.ClientSession.OpenChannelAsync().WithTimeout(PortForwardingTests.Timeout)
+        Assert.NotNull(channel)
+    }
+
+    @Fact
+    async func StreamToRemotePortConnectFailed() {
+        await this.sessionPair.ConnectAsync()
+        // Nothing is listening on TestPort2, so the server's TCP connect fails.
+        let ex = await Assert.ThrowsAsync[SshChannelException](
+            async () -> {
+                await this
+                    .sessionPair
+                    .ClientSession
+                    .StreamToRemotePortAsync("localhost", TestPort2)
+                    .WithTimeout(PortForwardingTests.Timeout)
+                return
+            }
+        )
+        Assert.Equal(SshChannelOpenFailureReason.ConnectFailed, ex.OpenFailureReason)
+        let channel = await this.sessionPair.ClientSession.OpenChannelAsync().WithTimeout(PortForwardingTests.Timeout)
+        Assert.NotNull(channel)
+    }
+
     @Theory
     @InlineData(false)
     @InlineData(true)

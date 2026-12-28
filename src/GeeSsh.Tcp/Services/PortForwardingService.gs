@@ -793,9 +793,10 @@ open class PortForwardingService : SshService {
                     cancellation
                 )
                     .ConfigureAwait(false)
-                if request.FailureReason != SshChannelOpenFailureReason.None {
-                    await request.Channel.CloseAsync(cancellation).ConfigureAwait(false)
-                }
+                // On failure, don't close the channel here: it is not yet open, so CloseAsync
+                // would wait forever for sending to be enabled. The connection service sends
+                // the open-failure message and disposes the channel.
+
             }
         }
     }
