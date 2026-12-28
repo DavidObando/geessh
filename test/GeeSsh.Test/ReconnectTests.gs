@@ -246,6 +246,42 @@ open class ReconnectTests : IDisposable {
     }
 
     @Fact
+    async func ServerSendDuringReconnectIsNotDropped() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ReconnectTests.Timeout)
+        await WaitUntilReconnectEnabled().WithTimeout(ReconnectTests.Timeout)
+        let (serverChannel, clientChannel) = await InitializeChannelPairAsync(withCompletions: false)
+        let clientReceived = List[uint8]()
+        let clientReceivedTwo = TaskCompletionSource[bool](TaskCreationOptions.RunContinuationsAsynchronously)
+        clientChannel.DataReceived += (sender object?, data GeeSsh.Buffer) -> {
+            var data = data
+            lock clientReceived {
+                clientReceived.AddRange(data.Copy().Array)
+                if clientReceived.Count >= 2 {
+                    clientReceivedTwo.TrySetResult(true)
+                }
+            }
+        }
+        // Leave the server unaware of the disconnection, so that it detects it during the
+        // reconnect handoff (while the session is reconnecting) and raises Disconnected then.
+        this.sessionPair.ClientStream.DisposeUnderlyingStream = false
+        cast[IDisposable](this.sessionPair.ClientStream).Dispose()
+        await this.clientDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
+        Assert.False(this.serverDisconnectedCompletion.Task.IsCompleted)
+        var sendDuringReconnectTask Task? = nil
+        this.serverSession.Disconnected += (sender object?, e EventArgs) -> {
+            sendDuringReconnectTask = serverChannel.SendAsync([]uint8{1}, cancellation)
+        }
+        await ReconnectAsync(waitUntilDisconnected: false)
+        Assert.NotNull(sendDuringReconnectTask)
+        await sendDuringReconnectTask!!.WithTimeout(ReconnectTests.Timeout)
+        await serverChannel.SendAsync([]uint8{2}, cancellation).WithTimeout(ReconnectTests.Timeout)
+        await clientReceivedTwo.Task.WithTimeout(ReconnectTests.Timeout)
+        lock clientReceived {
+            Assert.Equal([]uint8{1, 2}, clientReceived.ToArray())
+        }
+    }
+
+    @Fact
     async func ReconnectChannel() {
         await this.sessionPair.ConnectAsync().WithTimeout(ReconnectTests.Timeout)
         await WaitUntilReconnectEnabled().WithTimeout(ReconnectTests.Timeout)

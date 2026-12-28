@@ -122,8 +122,11 @@ struct Buffer : IEquatable[Buffer], ICollection[uint8] {
         return equal
     }
 
+    /// Computes a hash code from the buffer contents, consistent with `Equals`.
     override func GetHashCode() int32 {
-        return ArraySegment[uint8](Array, Offset, Count).GetHashCode()
+        var hash = HashCode()
+        hash.AddBytes(ReadOnlySpan[uint8](Array, Offset, Count))
+        return hash.ToHashCode()
     }
 
     private func (ICollection[uint8]) Add(item uint8) {

@@ -253,6 +253,53 @@ open class KeyImportExportTests {
         Assert.Equal(expected, exportedPrivateKey)
     }
 
+    @Theory
+    @InlineData(128)
+    @InlineData(50_000)
+    func ExportImportPkcs8EncryptedKeyWithIterations(iterations int32) {
+        let pkcs8Formatter = cast[Pkcs8KeyFormatter](KeyPair.Formatters[KeyFormat.Pkcs8])
+        let originalIterations = pkcs8Formatter.Pbkdf2Iterations
+        pkcs8Formatter.Pbkdf2Iterations = iterations
+        try {
+            let privateKey = KeyPair.ImportKeyFile(TestFile("testkey-private-ecdsa384-sec1"))
+            ProvideMockRandomBytes(KeyFormat.Pkcs8, true)
+            let privateKeyBytes = KeyPair.ExportPrivateKeyBytes(
+                privateKey,
+                TestPassword,
+                KeyFormat.Pkcs8,
+                KeyEncoding.Binary
+            )
+            let privateKey2 = KeyPair.ImportKeyBytes(privateKeyBytes, TestPassword, KeyFormat.Pkcs8)
+            let exportedPrivateKey = KeyPair.ExportPrivateKey(privateKey2, passphrase: nil, KeyFormat.Sec1)
+            Assert.Equal(File.ReadAllText(TestFile("testkey-private-ecdsa384-sec1")), exportedPrivateKey)
+        } finally {
+            pkcs8Formatter.Pbkdf2Iterations = originalIterations
+        }
+    }
+
+    @Theory
+    @InlineData(0, "00")
+    @InlineData(1, "01")
+    @InlineData(0x7F, "7F")
+    @InlineData(0x80, "0080")
+    @InlineData(0xFF, "00FF")
+    @InlineData(0x7FFF, "7FFF")
+    @InlineData(0x8000, "008000")
+    @InlineData(50_000, "00C350")
+    @InlineData(100_000, "0186A0")
+    @InlineData(10_000_000, "00989680")
+    @InlineData(2147483647, "7FFFFFFF")
+    @InlineData(-1, "FF")
+    @InlineData(-128, "80")
+    @InlineData(-129, "FF7F")
+    @InlineData(-2147483648, "80000000")
+    func BigIntFromInt32RoundTrip(value int32, expectedHex string) {
+        let bigInt = BigInt.FromInt32(value)
+        Assert.Equal(expectedHex, Convert.ToHexString(bigInt.ToByteArray()))
+        Assert.Equal(value, bigInt.ToInt32())
+        Assert.Equal(value, BigInt.FromByteArray(Convert.FromHexString(expectedHex)).ToInt32())
+    }
+
     shared {
         private const TestDataDir string = "Data"
         private const TestPassword string = "password"

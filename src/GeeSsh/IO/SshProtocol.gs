@@ -379,7 +379,7 @@ internal class SshProtocol : IDisposable {
         } finally {
             this.sessionSemaphore.Release()
         }
-        this.metrics.AddMessageReceived(int32(PacketLengthSize) + int32(packetLength) + hmac?.DigestLength ?? 0)
+        this.metrics.AddMessageReceived(int32(PacketLengthSize) + int32(packetLength) + (hmac?.DigestLength ?? 0))
         if !(message is ChannelDataMessage) {
             this.trace.TraceEvent(
                 TraceEventType.Verbose,
@@ -533,7 +533,7 @@ internal class SshProtocol : IDisposable {
                     result = await WriteAsync(mac, flush: true, cancellation).ConfigureAwait(false)
                 }
             }
-            this.metrics.AddMessageSent(int32(PacketLengthSize) + int32(packetLength) + hmac?.DigestLength ?? 0)
+            this.metrics.AddMessageSent(int32(PacketLengthSize) + int32(packetLength) + (hmac?.DigestLength ?? 0))
         } finally {
             this.sessionSemaphore.TryRelease()
         }

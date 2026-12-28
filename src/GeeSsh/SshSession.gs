@@ -36,6 +36,7 @@ open class SshSession : IDisposable {
     private let taskChain TaskChain
     private var versionExchangeTask Task?
     private var closedException Exception?
+    internal prop ClosedException Exception? -> this.closedException
     private var sessionNumber int32
     private var keepAliveTimer Timer?
     private var keepAliveResponseReceived bool = false
@@ -584,10 +585,15 @@ open class SshSession : IDisposable {
             this.disposeCancellationSource.Cancel()
             ex ??= SshConnectionException(message, reason)
             this.GetService[ConnectionService]()?.Close(ex)
+            OnClosed(ex)
             Closed?(this, SshSessionClosedEventArgs(reason, message, ex))
         }
         Dispose(true)
     }
+
+    /// Invoked when the session is closed by `CloseAsync()` (or a received disconnect message),
+    /// before the (cref:Closed) event is raised.
+    internal open func OnClosed(ex Exception) { }
 
     /// Invoked when the session is closed because the connection was lost.
     /// (Not invoked when the session is closed for any other reason such as a protocol error
