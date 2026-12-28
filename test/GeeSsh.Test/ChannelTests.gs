@@ -213,6 +213,32 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
     }
 
     @Fact
+    async func OpenChannelRejectedLocallyClosesChannel() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        let serverChannelTask = this.serverSession.AcceptChannelAsync()
+        this.clientSession.ChannelOpening += (sender object?, e SshChannelOpeningEventArgs) -> {
+            if !e.IsRemoteRequest {
+                e.FailureReason = SshChannelOpenFailureReason.AdministrativelyProhibited
+            }
+            return
+        }
+        let ex = await Assert.ThrowsAsync[SshChannelException](
+            async () -> {
+                await this.clientSession.OpenChannelAsync().WithTimeout(ChannelTests.Timeout)
+                return
+            }
+        )
+        Assert.Equal(SshChannelOpenFailureReason.AdministrativelyProhibited, ex.OpenFailureReason)
+        await serverChannelTask.WithTimeout(ChannelTests.Timeout)
+        Assert.Equal(0, this.clientSession.Channels.Count)
+        let stopwatch = Stopwatch.StartNew()
+        while this.serverSession.Channels.Count != 0 && stopwatch.Elapsed < ChannelTests.Timeout {
+            await Task.Delay(10)
+        }
+        Assert.Equal(0, this.serverSession.Channels.Count)
+    }
+
+    @Fact
     async func OpenChannelCancelDuringConfirmationDoesNotDeadlock() {
         await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
         using let cancellationSource = CancellationTokenSource()
