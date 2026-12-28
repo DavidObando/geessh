@@ -148,14 +148,14 @@ open class RemotePortForwarder : RemotePortConnector {
                 request.FailureDescription = sockex.Message
                 return
             }
-            tcpClient.Client.ConfigureSocketOptionsForSsh()
             var streamForwarder StreamForwarder
             try {
                 // The PortForwardingService takes ownership of the StreamForwarder; it will be disposed
                 // when the PortForwardingService is disposed.
-                streamForwarder = StreamForwarder(tcpClient.GetStream(), forwardedStream, channel.Trace)
-            } catch (ex ObjectDisposedException) {
-                // The TCP connection was closed immediately after it was opened.
+                streamForwarder = CreateStreamForwarder(tcpClient, forwardedStream, channel.Trace)
+            } catch (ex Exception) when ex is InvalidOperationException || ex is SocketException {
+                // The TCP connection was closed (or reset) immediately after it was opened.
+                // This also catches ObjectDisposedException, which is an InvalidOperationException.
                 disposeForwardedStream()
                 request.FailureReason = SshChannelOpenFailureReason.ConnectFailed
                 request.FailureDescription = ex.Message
@@ -165,6 +165,22 @@ open class RemotePortForwarder : RemotePortConnector {
                 "#${channel.ChannelId} connection to $localHost:$localPort."
             trace.TraceEvent(TraceEventType.Verbose, SshTraceEventIds.PortForwardConnectionOpened, traceMessage)
             pfs.AddStreamForwarder(streamForwarder)
+        }
+
+        /// Creates a stream forwarder between a connected TCP client and a forwarded channel stream.
+        /// If the TCP connection can't be used, the TCP client is disposed and the exception is rethrown.
+        private func CreateStreamForwarder(
+            tcpClient TcpClient,
+            forwardedStream Stream,
+            trace TraceSource
+        ) StreamForwarder {
+            try {
+                tcpClient.Client.ConfigureSocketOptionsForSsh()
+                return StreamForwarder(tcpClient.GetStream(), forwardedStream, trace)
+            } catch (Exception) {
+                tcpClient.Dispose()
+                rethrow
+            }
         }
 
         /// Connects a TCP client or fallback TCP client, and returns the connected client instance.

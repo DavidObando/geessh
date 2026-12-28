@@ -101,6 +101,22 @@ open class PortForwardingTests : IDisposable {
     }
 
     @Fact
+    func RemoteForwarderDisposesTcpClientWhenConnectionIsUnusable() {
+        let method = typeof(RemotePortForwarder).GetMethod(
+            "CreateStreamForwarder",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static
+        )
+        Assert.NotNull(method)
+        // A TCP client that isn't connected stands in for a connection closed right after opening.
+        let tcpClient = TcpClient()
+        let ex = Assert.Throws[System.Reflection.TargetInvocationException](
+            () -> method!!.Invoke(nil, []object? {tcpClient, MemoryStream(), TraceSource("test")})
+        )
+        Assert.IsType[InvalidOperationException](ex.InnerException)
+        Assert.Throws[ObjectDisposedException](() -> tcpClient.GetStream())
+    }
+
+    @Fact
     async func ForwardFromRemotePortWithListenerFactory() {
         await this.sessionPair.ConnectAsync()
         this.sessionPair.ServerSession.Request += (_ object?, e SshRequestEventArgs[SessionRequestMessage]) -> {
