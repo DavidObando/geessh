@@ -12,6 +12,7 @@ import GeeSsh.Messages
 import GeeSsh.Tcp
 import GeeSsh.Tcp.Events
 import Xunit
+import Xunit.Abstractions
 import GeeSsh
 import GeeSsh.Events
 import System.IO.Compression
@@ -21,15 +22,8 @@ open class PortForwardingTests : IDisposable {
 
     private let testPorts Lazy[(int32, int32)] = Lazy[(int32, int32)](
         func ()(int32, int32) {
-            // Get any available local tcp port
-            let listener1 = TcpListener(IPAddress.Loopback, 0)
-            listener1.Start()
-            let listener2 = TcpListener(IPAddress.Loopback, 0)
-            listener2.Start()
-            let port1 = (cast[IPEndPoint](listener1.LocalEndpoint)).Port
-            let port2 = (cast[IPEndPoint](listener2.LocalEndpoint)).Port
-            listener1.Stop()
-            listener2.Stop()
+            let port1 = PortForwardingTests.GetAvailableTestPort(0)
+            let port2 = PortForwardingTests.GetAvailableTestPort(port1)
             return (port1, port2)
         }
     )
@@ -37,7 +31,10 @@ open class PortForwardingTests : IDisposable {
     private prop TestPort1 int32 -> this.testPorts.Value.Item1
     private prop TestPort2 int32 -> this.testPorts.Value.Item2
 
-    init() {
+    private let testOutput ITestOutputHelper
+
+    init(testOutput ITestOutputHelper) {
+        this.testOutput = testOutput
         this.sessionPair = CreateSessionPair()
     }
 
@@ -48,7 +45,7 @@ open class PortForwardingTests : IDisposable {
         if withPortForwardingServer {
             serverConfig.AddService(typeof(PortForwardingService))
         }
-        return SessionPair(serverConfig, clientConfig)
+        return SessionPair(this.testOutput, serverConfig, clientConfig)
     }
 
     func Dispose() {
@@ -1328,6 +1325,10 @@ open class PortForwardingTests : IDisposable {
             .ClientSession
             .ForwardFromRemotePortAsync(IPAddress.Loopback, TestPort1)
             .WithTimeout(PortForwardingTests.Timeout)
+        // The server adds the port (and raises its event) only after sending the response.
+        await TestTaskExtensions.WaitUntil(() -> serverRemotePortAddedEvent != nil).WithTimeout(
+            PortForwardingTests.Timeout
+        )
         Assert.Single(clientPfs.LocalForwardedPorts)
         Assert.Empty(clientPfs.RemoteForwardedPorts)
         Assert.Empty(serverPfs.LocalForwardedPorts)
@@ -1556,6 +1557,38 @@ open class PortForwardingTests : IDisposable {
     }
 
     shared {
+        // Choose test ports below the OS ephemeral port ranges (Linux 32768+, Windows/macOS 49152+).
+        // Ports obtained by binding to port 0 come from the ephemeral range, so outgoing connections
+        // made later in the test (or by other tests) could take the port before the test binds it.
+        private func GetAvailableTestPort(excludedPort int32) int32 {
+            for var i = 0; i < 1000; i++ {
+                let port = Random.Shared.Next(20000, 32000)
+                if port != excludedPort && PortForwardingTests.IsPortAvailable(port) {
+                    return port
+                }
+            }
+            throw InvalidOperationException("No available test port.")
+        }
+
+        private func IsPortAvailable(port int32) bool {
+            let addresses = if Socket.OSSupportsIPv6 {
+                []IPAddress{IPAddress.Any, IPAddress.Loopback, IPAddress.IPv6Loopback}
+            } else {
+                []IPAddress{IPAddress.Any, IPAddress.Loopback}
+            }
+            for address in addresses {
+                let listener = TcpListener(address, port)
+                try {
+                    listener.Start()
+                } catch (SocketException) {
+                    return false
+                } finally {
+                    listener.Stop()
+                }
+            }
+            return true
+        }
+
         private let Timeout TimeSpan = TimeSpan.FromSeconds(10)
 
         private async func WriteAndReadAsync(writeStream Stream, readStream Stream, count int32) {
