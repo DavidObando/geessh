@@ -535,12 +535,34 @@ open class SshChannel : IDisposable {
 
     /// Called by the ConnectionService when a ChannelCloseMessage was received.
     internal func Close() {
+        // RFC 4254 §5.3: answer the peer's close with our own, unless we already sent one.
+        // This is called from the session receive loop, so don't await the send (or the
+        // send semaphore, which may be held by a sender waiting for window credit).
+        if !this.remoteClosed && !this.disposed {
+            this.remoteClosed = true
+            if !Session.IsClosed {
+                let _ = SendCloseReplyAsync()
+            }
+        }
         if !this.localClosed {
             this.localClosed = true
             RaiseClosedEvent(closedByRemote: true)
             CancelPendingRequests()
         }
         DisposeInternal()
+    }
+
+    private async func SendCloseReplyAsync() {
+        try {
+            await Session.SendMessageAsync(
+                ChannelCloseMessage{RecipientChannel: RemoteChannelId},
+                CancellationToken.None
+            )
+                .ConfigureAwait(false)
+        } catch (Exception) {
+            // The session was closed or disconnected; failures have already been traced.
+
+        }
     }
 
     private func RaiseClosedEvent(closedByRemote bool = false) {

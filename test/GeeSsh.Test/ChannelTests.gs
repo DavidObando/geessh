@@ -110,6 +110,76 @@ open class ChannelTests : IDisposable {
         await clientChannelClosedCompletion.Task.WithTimeout(ChannelTests.Timeout)
     }
 
+    private async func WaitForMessageCount(count() -> int64, expected int64) bool {
+        let stopwatch = Stopwatch.StartNew()
+        while stopwatch.Elapsed < ChannelTests.Timeout {
+            if count() >= expected {
+                return true
+            }
+            await Task.Delay(10)
+        }
+        return false
+    }
+
+    @Fact
+    async func RemoteChannelCloseIsAnsweredWithOneClose() {
+        let channels = await OpenClientChannelAsync()
+        let serverClosedCompletion = TaskCompletionSource[bool]()
+        channels.Server.Closed += (sender object?, e SshChannelClosedEventArgs) -> serverClosedCompletion.TrySetResult(
+            true
+        )
+        let clientSent = this.clientSession.Metrics.MessagesSent
+        let serverSent = this.serverSession.Metrics.MessagesSent
+        let clientReceived = this.clientSession.Metrics.MessagesReceived
+        await channels.Client.CloseAsync().WithTimeout(ChannelTests.Timeout)
+        await serverClosedCompletion.Task.WithTimeout(ChannelTests.Timeout)
+        // The server must answer the client's close with its own close.
+        Assert.True(await WaitForMessageCount(() -> this.clientSession.Metrics.MessagesReceived, clientReceived + 1))
+        // Neither side may send more than one close (the reply must not trigger another reply).
+        await Task.Delay(100)
+        Assert.Equal(clientSent + 1, this.clientSession.Metrics.MessagesSent)
+        Assert.Equal(serverSent + 1, this.serverSession.Metrics.MessagesSent)
+        Assert.Equal(clientReceived + 1, this.clientSession.Metrics.MessagesReceived)
+        Assert.False(this.clientSession.IsClosed)
+        Assert.False(this.serverSession.IsClosed)
+    }
+
+    @Fact
+    async func SimultaneousChannelCloseSendsOneClosePerSide() {
+        let channels = await OpenClientChannelAsync()
+        let clientSent = this.clientSession.Metrics.MessagesSent
+        let serverSent = this.serverSession.Metrics.MessagesSent
+        await Task.WhenAll(channels.Client.CloseAsync(), channels.Server.CloseAsync()).WithTimeout(ChannelTests.Timeout)
+        await Task.Delay(100)
+        Assert.Equal(clientSent + 1, this.clientSession.Metrics.MessagesSent)
+        Assert.Equal(serverSent + 1, this.serverSession.Metrics.MessagesSent)
+    }
+
+    @Fact
+    async func RemoteChannelCloseIsAnsweredWhileSenderWaitsForWindow() {
+        let windowSize = SshChannel.DefaultMaxPacketSize
+        let channels = await OpenClientChannelAsync(clientMaxWindowSize: windowSize)
+        // Receive data without adjusting the window, so the server's sender blocks.
+        let clientReceivedData = TaskCompletionSource[bool]()
+        channels.Client.DataReceived += (sender object?, data GeeSsh.Buffer) -> clientReceivedData.TrySetResult(true)
+        let serverClosedCompletion = TaskCompletionSource[bool]()
+        channels.Server.Closed += (sender object?, e SshChannelClosedEventArgs) -> serverClosedCompletion.TrySetResult(
+            true
+        )
+        using let sendCancellation = CancellationTokenSource()
+        let sendTask = channels.Server.SendAsync(GeeSsh.Buffer(int32(windowSize) * 2), sendCancellation.Token)
+        await clientReceivedData.Task.WithTimeout(ChannelTests.Timeout)
+        Assert.False(sendTask.IsCompleted)
+        let clientReceived = this.clientSession.Metrics.MessagesReceived
+        await channels.Client.CloseAsync().WithTimeout(ChannelTests.Timeout)
+        await serverClosedCompletion.Task.WithTimeout(ChannelTests.Timeout)
+        Assert.True(await WaitForMessageCount(() -> this.clientSession.Metrics.MessagesReceived, clientReceived + 1))
+        sendCancellation.Cancel()
+        try {
+            await sendTask.WithTimeout(ChannelTests.Timeout)
+        } catch (OperationCanceledException) { }
+    }
+
     @Fact
     async func OpenChannelCancelByOpener() {
         await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
