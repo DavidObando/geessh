@@ -524,19 +524,22 @@ internal class SshProtocol : IDisposable {
                     this.recentSentMessages.Enqueue(sequencedMessage)
                 }
             }
+            // The message is encrypted and sequenced now, so it must be written in full: cancelling
+            // the write would corrupt the stream and lose the connection, not just this send.
             if mac.Count == 0 {
-                result = await WriteAsync(packet, flush: true, cancellation).ConfigureAwait(false)
+                result = await WriteAsync(packet, flush: true, CancellationToken.None).ConfigureAwait(false)
             } else {
-                result = await WriteAsync(packet, flush: false, cancellation).ConfigureAwait(false)
+                result = await WriteAsync(packet, flush: false, CancellationToken.None).ConfigureAwait(false)
                 if result {
-                    result = await WriteAsync(mac, flush: true, cancellation).ConfigureAwait(false)
+                    result = await WriteAsync(mac, flush: true, CancellationToken.None).ConfigureAwait(false)
                 }
             }
             this.metrics.AddMessageSent(int32(PacketLengthSize) + int32(packetLength) + (hmac?.DigestLength ?? 0))
         } finally {
             this.sessionSemaphore.TryRelease()
         }
-        await ConsiderReExchangeAsync(initial: false, cancellation).ConfigureAwait(false)
+        // The message was sent; a re-exchange is session work that the sender's cancellation shouldn't skip.
+        await ConsiderReExchangeAsync(initial: false, CancellationToken.None).ConfigureAwait(false)
         return result
     }
 

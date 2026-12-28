@@ -808,6 +808,34 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         await channels.Server.CloseAsync().WithTimeout(ChannelTests.Timeout)
     }
 
+    @Fact
+    async func CancellingInFlightSendKeepsSessionOpen() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        let (clientChannel, serverChannel) = await OpenClientChannelAsync()
+        let receivedCompletion = TaskCompletionSource[[]uint8](TaskCreationOptions.RunContinuationsAsynchronously)
+        serverChannel.DataReceived += (sender object?, bytes GeeSsh.Buffer) -> {
+            receivedCompletion.TrySetResult(bytes.ToArray())
+            serverChannel.AdjustWindow(uint32(bytes.Count))
+        }
+        // Delay transport writes, so the send is still being written when it is cancelled.
+        this.sessionPair.ClientStream.MockLatency = 400
+        let sendCancellation = CancellationTokenSource()
+        let sendTask = clientChannel.SendAsync([]uint8{1, 2, 3}, sendCancellation.Token)
+        await Task.Delay(50)
+        sendCancellation.Cancel()
+        try {
+            await sendTask.WithTimeout(ChannelTests.Timeout)
+        } catch (OperationCanceledException) {
+            // Cancelling the send may be reported to the caller, but must not close the session.
+
+        }
+        let receivedData = await receivedCompletion.Task.WithTimeout(ChannelTests.Timeout)
+        Assert.Equal([]uint8{1, 2, 3}, receivedData)
+        Assert.True(this.clientSession.IsConnected)
+        Assert.False(this.clientSession.IsClosed)
+        Assert.False(this.serverSession.IsClosed)
+    }
+
     @Theory
     @MemberData("GetTestChannelData")
     async func SendServerChannelData(data[][]uint8) {
