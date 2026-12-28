@@ -680,14 +680,17 @@ open class SshSession : IDisposable {
         if IsClosed {
             throw ObjectDisposedException("SshSession")
         }
-        let protocol SshProtocol? = Protocol
-        if protocol == nil {
+        let initialProtocol SshProtocol? = Protocol
+        if initialProtocol == nil {
             throw InvalidOperationException("Not connected.")
         }
+        var protocol SshProtocol = initialProtocol
         // Wait for blocked messages to clear before sending.
         await this.blockedMessagesSemaphore.WaitAsync(cancellation).ConfigureAwait(false)
         var result bool
         try {
+            // The protocol may have been replaced by a reconnection while waiting.
+            protocol = Protocol ?? protocol
             // Defer sending messages if in the middle of a key (re-)exchange or reconnecting.
             // But do not defer messages that are part of the key exchange or reconnect protocol.
             if (this.kexService?.Exchanging == true || Reconnecting) &&
@@ -745,6 +748,14 @@ open class SshSession : IDisposable {
             Trace.TraceEvent(TraceEventType.Error, SshTraceEventIds.SendMessageFailed, ex.ToString())
             await CloseAsync(SshDisconnectReason.ProtocolError, ex).ConfigureAwait(false)
         }
+    }
+
+    /// Sets the reconnecting state while holding the send semaphore, so that no send
+    /// is in progress on the current protocol when the state changes.
+    internal async func SetReconnectingAsync(reconnecting bool, cancellation CancellationToken) {
+        await this.blockedMessagesSemaphore.WaitAsync(cancellation).ConfigureAwait(false)
+        Reconnecting = reconnecting
+        this.blockedMessagesSemaphore.TryRelease()
     }
 
     internal async func ContinueSendBlockedMessagesAfterReconnectAsync(cancellation CancellationToken) {

@@ -305,6 +305,33 @@ open class ReconnectTests : IDisposable {
     }
 
     @Fact
+    async func ServerSendToOldSessionDuringHandoverIsNotDropped() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ReconnectTests.Timeout)
+        await WaitUntilReconnectEnabled().WithTimeout(ReconnectTests.Timeout)
+        let (serverChannel, clientChannel) = await InitializeChannelPairAsync()
+        this.sessionPair.Disconnect()
+        await this.clientDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
+        await this.serverDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
+        // Send on the old server session right after the reconnect handover has captured the
+        // messages to re-send, while the reconnect response is being sent.
+        let testData = []uint8{1, 2, 3}
+        var sentDuringHandover = false
+        let traceListener = TestTraceListener()
+        traceListener.EventIds.Add(SshTraceEventIds.SendingMessage)
+        traceListener.EventCallback = (id int32, message string) -> {
+            if !sentDuringHandover && message.Contains(nameof(SessionReconnectResponseMessage)) {
+                sentDuringHandover = true
+                serverChannel.SendAsync(testData, cancellation).Wait(ReconnectTests.Timeout)
+            }
+        }
+        this.sessionPair.ServerTrace.Listeners.Add(traceListener)
+        await ReconnectAsync()
+        this.sessionPair.ServerTrace.Listeners.Remove(traceListener)
+        Assert.True(sentDuringHandover)
+        Assert.Equal(testData, await this.clientReceivedCompletion.Task.WithTimeout(ReconnectTests.Timeout))
+    }
+
+    @Fact
     async func ReconnectWithRetransmittedClientData() {
         await this.sessionPair.ConnectAsync().WithTimeout(ReconnectTests.Timeout)
         await WaitUntilReconnectEnabled().WithTimeout(ReconnectTests.Timeout)

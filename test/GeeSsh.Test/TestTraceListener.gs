@@ -18,6 +18,8 @@ internal class TestTraceListener : TraceListener {
         get;
     }
 
+    prop EventCallback Action[int32, string]?
+
     override func TraceEvent(
         eventCache TraceEventCache,
         source string,
@@ -29,6 +31,7 @@ internal class TestTraceListener : TraceListener {
         if EventIds.Contains(id) {
             message = message.Replace(Environment.NewLine, "\n")
             Events.Add(KeyValuePair[int32, string](id, message))
+            EventCallback?(id, message)
         }
     }
 

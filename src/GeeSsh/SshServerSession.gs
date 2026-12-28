@@ -186,12 +186,16 @@ open class SshServerSession : SshSession {
             ).ConfigureAwait(false)
             return
         }
+        // Block new sends on the old session before capturing the messages to re-send, so that
+        // any message sent during the handover is queued and sent after reconnecting.
+        await reconnectSession.SetReconnectingAsync(true, cancellation).ConfigureAwait(false)
         let messagesToResend IList[SshMessage]? = reconnectSession.Protocol!!.GetSentMessages(
             reconnectRequest.LastReceivedSequenceNumber + uint64(1)
         )
         if messagesToResend == nil {
             // Messages are not available from requested sequence number.
             // Restore the current session protocol and put the old session back in the collection.
+            await reconnectSession.SetReconnectingAsync(false, cancellation).ConfigureAwait(false)
             lock reconnectableSessions {
                 reconnectableSessions.Add(reconnectSession)
             }
@@ -210,16 +214,15 @@ open class SshServerSession : SshSession {
             ).ConfigureAwait(false)
             return
         }
-        let reconnectToken = CreateReconnectToken(reconnectSession.SessionId!!, SessionId!!)
-        await SendMessageAsync(
-            SessionReconnectResponseMessage{
-                ServerReconnectToken: reconnectToken,
-                LastReceivedSequenceNumber: reconnectSession.Protocol!!.LastIncomingSequence
-            },
-            cancellation
-        ).ConfigureAwait(false)
         try {
-            reconnectSession.Reconnecting = true
+            let reconnectToken = CreateReconnectToken(reconnectSession.SessionId!!, SessionId!!)
+            await SendMessageAsync(
+                SessionReconnectResponseMessage{
+                    ServerReconnectToken: reconnectToken,
+                    LastReceivedSequenceNumber: reconnectSession.Protocol!!.LastIncomingSequence
+                },
+                cancellation
+            ).ConfigureAwait(false)
             // Ensure the old connection is disconnected before switching over to the new one.
             reconnectSession.Protocol!!.Dispose()
             while reconnectSession.IsConnected {
