@@ -250,6 +250,11 @@ open class SshChannel : IDisposable {
             while count > 0 {
                 let packetSize = Math.Min(int32(Math.Min(this.remoteWindowSize, MaxPacketSize)), count)
                 if packetSize == 0 {
+                    // Closing or disposing the channel releases the window semaphore, so a sender
+                    // blocked on window credit wakes up and ends here instead of waiting forever.
+                    if this.remoteClosed || this.localClosed || this.disposed {
+                        throw ObjectDisposedException("SshChannel")
+                    }
                     Trace.TraceEvent(
                         TraceEventType.Warning,
                         SshTraceEventIds.ChannelWaitForWindowAdjust,
@@ -418,6 +423,10 @@ open class SshChannel : IDisposable {
         lock this.remoteWindowSizeLock {
             this.remoteWindowSize += bytesToAdd
         }
+        ReleaseSendingWindow()
+    }
+
+    private func ReleaseSendingWindow() {
         // If the semaphore count is 0, a sender is waiting for the window to open.
         if this.sendingWindowSemaphore.CurrentCount == 0 {
             this.sendingWindowSemaphore.Release()
@@ -474,6 +483,8 @@ open class SshChannel : IDisposable {
         }
         if !this.remoteClosed && !this.localClosed {
             this.remoteClosed = true
+            // Wake a sender blocked on window credit so it releases the send semaphore.
+            ReleaseSendingWindow()
             var acquiredSemaphore = false
             try {
                 // Wait for any messages to complete before sending the close message.
@@ -617,6 +628,7 @@ open class SshChannel : IDisposable {
             return
         }
         this.disposed = true
+        ReleaseSendingWindow()
         CancelPendingRequests()
         this.connectionService.RemoveChannel(this)
         // SemaphoreSlim.Dispose() is not thread-safe and may cause WaitAsync(CancellationToken) not being cancelled

@@ -562,6 +562,45 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         await serverChannel.CloseAsync()
     }
 
+    private async func StartSendBlockedOnWindowAsync()(SshChannel, SshChannel, Task) {
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        let serverChannelTask = this.serverSession.AcceptChannelAsync()
+        let clientChannel = await this
+            .clientSession
+            .OpenChannelAsync(channelType: nil, cancellation: this.timeoutToken)
+            .WithTimeout(ChannelTests.Timeout)
+        let serverChannel = await serverChannelTask.WithTimeout(ChannelTests.Timeout)
+        let windowFilled = CreateTcs()
+        var dataReceived = 0
+        clientChannel.DataReceived += (sender object?, data GeeSsh.Buffer) -> {
+            dataReceived += data.Count
+            if dataReceived >= WindowSize {
+                windowFilled.TrySetResult(default(object))
+            }
+        }
+        // No cancellation token: only closing the channel can end the wait for window credit.
+        let sendTask = serverChannel.SendAsync([WindowSize * 2]uint8, CancellationToken.None)
+        await windowFilled.Task.WithTimeout(ChannelTests.Timeout)
+        Assert.False(sendTask.IsCompleted)
+        return (clientChannel, serverChannel, sendTask)
+    }
+
+    @Fact
+    async func RemoteCloseEndsSendBlockedOnWindow() {
+        let (clientChannel, serverChannel, sendTask) = await StartSendBlockedOnWindowAsync()
+        await clientChannel.CloseAsync().WithTimeout(ChannelTests.Timeout)
+        await Assert.ThrowsAsync[ObjectDisposedException](() -> sendTask.WithTimeout(ChannelTests.Timeout))
+        Assert.True(serverChannel.IsClosed)
+    }
+
+    @Fact
+    async func LocalCloseEndsSendBlockedOnWindow() {
+        let (clientChannel, serverChannel, sendTask) = await StartSendBlockedOnWindowAsync()
+        await serverChannel.CloseAsync().WithTimeout(ChannelTests.Timeout)
+        await Assert.ThrowsAsync[ObjectDisposedException](() -> sendTask.WithTimeout(ChannelTests.Timeout))
+        await TestTaskExtensions.WaitUntil(() -> clientChannel.IsClosed).WithTimeout(ChannelTests.Timeout)
+    }
+
     private func CreateTcs() TaskCompletionSource[object] -> CreateTcs[object]()
 
     private func CreateTcs[T]() TaskCompletionSource[T] {
