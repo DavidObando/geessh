@@ -174,10 +174,13 @@ open class ChannelTests : IDisposable {
         await channels.Client.CloseAsync().WithTimeout(ChannelTests.Timeout)
         await serverClosedCompletion.Task.WithTimeout(ChannelTests.Timeout)
         Assert.True(await WaitForMessageCount(() -> this.clientSession.Metrics.MessagesReceived, clientReceived + 1))
-        sendCancellation.Cancel()
-        try {
-            await sendTask.WithTimeout(ChannelTests.Timeout)
-        } catch (OperationCanceledException) { }
+        // Closing the channel wakes the blocked sender, which then fails because the channel is closed.
+        await Assert.ThrowsAsync[ObjectDisposedException](
+            async () -> {
+                await sendTask.WithTimeout(ChannelTests.Timeout)
+                return
+            }
+        )
     }
 
     @Fact
