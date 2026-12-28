@@ -163,7 +163,7 @@ internal open class ConnectionService : SshService {
         }
         try {
             await Session.SendMessageAsync(openMessage, cancellation).ConfigureAwait(false)
-        } catch (OperationCanceledException) {
+        } catch (Exception) {
             // The open request was not sent, so no response will arrive for it. Dispose the
             // registration first (outside the lock, since it waits for an in-flight callback that
             // acquires the lock) so the callback cannot re-add the ID after it is removed here.
