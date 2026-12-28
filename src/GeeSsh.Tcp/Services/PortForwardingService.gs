@@ -805,13 +805,19 @@ open class PortForwardingService : SshService {
         originatorEndPoint IPEndPoint?,
         host string,
         port int32,
-        cancellation CancellationToken
+        cancellation CancellationToken,
+        waitForForwardedPort bool = false
     ) SshChannel {
         var forwardedPort ForwardedPort? = nil
         if channelType == PortForwardChannelType {
-            forwardedPort = RemoteForwardedPorts.FirstOrDefault(
-                (p ForwardedPort) -> p.RemotePort == port || (p.RemotePort == nil && p.LocalPort == port)
-            )
+            forwardedPort = FindRemoteForwardedPort(port)
+            if forwardedPort == nil && waitForForwardedPort {
+                // The local forwarder starts listening before the port is published, which happens
+                // only after the forward response is sent. Wait for it rather than failing a
+                // connection that arrived in between.
+                await WaitForForwardedPortAsync(port, cancellation).ConfigureAwait(false)
+                forwardedPort = FindRemoteForwardedPort(port)
+            }
             if forwardedPort == nil {
                 throw InvalidOperationException("Port $port is not being forwarded.")
             }
@@ -840,6 +846,12 @@ open class PortForwardingService : SshService {
             RemoteForwardedPorts.AddChannel(forwardedPort!!, channel)
         }
         return channel
+    }
+
+    private func FindRemoteForwardedPort(port int32) ForwardedPort? {
+        return RemoteForwardedPorts.FirstOrDefault(
+            (p ForwardedPort) -> p.RemotePort == port || (p.RemotePort == nil && p.LocalPort == port)
+        )
     }
 
     internal func AddStreamForwarder(streamForwarder StreamForwarder) {
