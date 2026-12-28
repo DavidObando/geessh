@@ -562,7 +562,8 @@ open class ReconnectTests : IDisposable {
             this.reconnectableSessions.Clear()
             this.reconnectableSessions.Add(this.serverSession)
         }
-        await ReconnectAsync(waitUntilDisconnected: false)
+        // The client stays connected over the rejected attempt's transport until that closes.
+        await ReconnectAsync()
         await serverReceivedTwo.Task.WithTimeout(ReconnectTests.Timeout)
         lock serverReceived {
             Assert.Equal([]uint8{1, 2}, serverReceived.ToArray())
