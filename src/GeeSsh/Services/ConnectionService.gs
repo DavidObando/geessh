@@ -455,12 +455,19 @@ internal open class ConnectionService : SshService {
             if args.FailureReason == SshChannelOpenFailureReason.None {
                 completionSource.TrySetResult(channel)
             } else {
-                completionSource.TrySetException(
-                    SshChannelException(
-                        args.FailureDescription ?? "Channel open failure: " + args.FailureReason.ToString(),
-                        args.FailureReason
+                // The channel was already confirmed by the remote side and registered locally,
+                // so close it (notifying the remote side) and unregister it before failing the open.
+                try {
+                    channel.EnableSending()
+                    await channel.CloseAsync(cancellation).ConfigureAwait(false)
+                } finally {
+                    completionSource.TrySetException(
+                        SshChannelException(
+                            args.FailureDescription ?? "Channel open failure: " + args.FailureReason.ToString(),
+                            args.FailureReason
+                        )
                     )
-                )
+                }
                 return
             }
         } else if args.FailureReason == SshChannelOpenFailureReason.None {
