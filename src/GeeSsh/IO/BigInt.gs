@@ -56,15 +56,14 @@ struct BigInt : IEquatable[BigInt] {
         if this.buffer.Count > 4 {
             throw OverflowException("${"BigInt"} value cannot be converted to a 32-bit signed integer.")
         }
-        var value int32 = this.buffer[0]
-        if Sign < 0 {
-            value &= 0x7F
+        // Sign-extend from the high bit, then accumulate the big-endian two's complement bytes.
+        var value int32 = if (int32(this.buffer[0]) & 0x80) != 0 {
+            -1
+        } else {
+            0
         }
-        for var i = 1; i < this.buffer.Count; i++ {
-            value = (value << 8) + int32(this.buffer[i])
-        }
-        if Sign < 0 {
-            value = -value
+        for var i = 0; i < this.buffer.Count; i++ {
+            value = (value << 8) | int32(this.buffer[i])
         }
         return value
     }
@@ -115,7 +114,8 @@ struct BigInt : IEquatable[BigInt] {
     /// @remarks The returned array is a copy of the internal bytes, not a reference.
     func ToByteArray(unsigned bool = false, length int32 = -1, littleEndian bool = false)[]uint8 {
         var bytes = this.ToBuffer(unsigned, length)
-        let newBytes = bytes.ToArray() // This makes a copy of the bytes.
+        // Buffer.ToArray() may return the internal array itself, so always copy.
+        let newBytes = bytes.Copy().Array
         if littleEndian {
             SwapByteOrder(newBytes)
         }
@@ -165,31 +165,24 @@ struct BigInt : IEquatable[BigInt] {
             }
         }
 
+        /// Creates a new BigInt from a 32-bit signed integer, using the minimal big-endian
+        /// two's complement encoding.
         func FromInt32(value int32) BigInt {
-            var value = value
             if value == 0 {
                 return BigInt.Zero
             }
-            var isNegative = false
-            if value < 0 {
-                isNegative = true
-                value = -value
-            }
-            let bytes = List[uint8](4)
-            for var bit = 24; bit >= 0; bit -= 8 {
-                if value >= 1 << bit || bytes.Count > 0 {
-                    bytes.Add(uint8((value >> bit)))
-                    value = value & ~(1 << bit)
-                }
-            }
-            if isNegative {
-                if (int32(bytes[0]) & 0x80) == 0 {
-                    bytes[0] |= uint8(0x80)
+            let bytes = []uint8{uint8(value >> 24), uint8(value >> 16), uint8(value >> 8), uint8(value)}
+            // Skip leading bytes that only repeat the sign bit of the following byte.
+            var start = 0
+            while start < bytes.Length - 1 {
+                let nextHighBit = (int32(bytes[start + 1]) & 0x80) != 0
+                if (bytes[start] == uint8(0) && !nextHighBit) || (bytes[start] == uint8(0xFF) && nextHighBit) {
+                    start++
                 } else {
-                    bytes.Insert(0, uint8(0x80))
+                    break
                 }
             }
-            return BigInt(bytes.ToArray())
+            return BigInt(Buffer.From(bytes, start, bytes.Length - start))
         }
 
         /// Creates a new BigInt instance from a byte array.

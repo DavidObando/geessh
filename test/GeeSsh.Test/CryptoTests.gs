@@ -103,6 +103,25 @@ open class CryptoTests {
         Assert.True(verified)
     }
 
+    @Theory
+    @InlineData(false)
+    @InlineData(true)
+    func BigIntToByteArrayReturnsCopy(littleEndian bool) {
+        let value = BigInt.FromByteArray([]uint8{0x01, 0x02})
+        let bytes = value.ToByteArray(littleEndian: littleEndian)
+        Assert.Equal(
+            if littleEndian {
+                []uint8{0x02, 0x01}
+            } else {
+                []uint8{0x01, 0x02}
+            },
+            bytes
+        )
+        bytes[0] = uint8(0x7F)
+        Assert.Equal([]uint8{0x01, 0x02}, value.ToByteArray())
+        Assert.Equal(BigInt.FromByteArray([]uint8{0x01, 0x02}), value)
+    }
+
     shared {
         private func GetAlgorithmByName[T SshAlgorithm](algorithmClass Type, name string) T {
             return algorithmClass
