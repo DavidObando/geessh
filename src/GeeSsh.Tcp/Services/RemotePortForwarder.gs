@@ -89,10 +89,11 @@ open class RemotePortForwarder : RemotePortConnector {
                 tcpClient = TcpClient()
             }
             // The event handler may return a transformed channel stream.
+            let sshStream = SshStream(channel)
             let forwardedStream Stream? = await pfs.OnForwardedPortConnectingAsync(
                 remotePort ?? localPort,
                 isIncoming: true,
-                SshStream(channel),
+                sshStream,
                 cancellation
             )
                 .ConfigureAwait(false)
@@ -100,6 +101,14 @@ open class RemotePortForwarder : RemotePortConnector {
                 // The event handler rejected the connection.
                 request.FailureReason = SshChannelOpenFailureReason.ConnectFailed
                 return
+            }
+            // Called when the StreamForwarder does not take ownership of the forwarded stream.
+            // The failed channel open disposes the channel, so an untransformed SshStream is
+            // left alone; disposing it would send a premature channel close message.
+            let disposeForwardedStream = () -> {
+                if !Object.ReferenceEquals(forwardedStream, sshStream) {
+                    forwardedStream.Dispose()
+                }
             }
             using let cancellationRegistration = if cancellation.CanBeCanceled {
                 cancellation.Register(
@@ -120,6 +129,7 @@ open class RemotePortForwarder : RemotePortConnector {
                     cancellation
                 ).ConfigureAwait(false)
             } catch (ObjectDisposedException) when cancellation.IsCancellationRequested {
+                disposeForwardedStream()
                 request.FailureReason = SshChannelOpenFailureReason.ConnectFailed
                 request.FailureDescription = "Session closed."
                 cancellation.ThrowIfCancellationRequested()
@@ -133,6 +143,7 @@ open class RemotePortForwarder : RemotePortConnector {
                     traceErrorMessage
                 )
                 tcpClient.Dispose()
+                disposeForwardedStream()
                 request.FailureReason = SshChannelOpenFailureReason.ConnectFailed
                 request.FailureDescription = sockex.Message
                 return
@@ -145,6 +156,7 @@ open class RemotePortForwarder : RemotePortConnector {
                 streamForwarder = StreamForwarder(tcpClient.GetStream(), forwardedStream, channel.Trace)
             } catch (ex ObjectDisposedException) {
                 // The TCP connection was closed immediately after it was opened.
+                disposeForwardedStream()
                 request.FailureReason = SshChannelOpenFailureReason.ConnectFailed
                 request.FailureDescription = ex.Message
                 return
