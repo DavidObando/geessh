@@ -296,7 +296,18 @@ open class SshChannel : IDisposable {
         }
     }
 
-    internal async func HandleRequestAsync(request ChannelRequestMessage, cancellation CancellationToken) bool {
+    internal func HandleRequestAsync(request ChannelRequestMessage, cancellation CancellationToken) Task[bool] ->
+    HandleRequestAsync(request, nil, cancellation)
+
+    /// Handles a channel request. The returned task completes once the request has been
+    /// dispatched, possibly before an async response task completes; the optional
+    /// [`authorizationCompletion`](paramref) receives the final authorization result after the
+    /// response has been processed.
+    internal async func HandleRequestAsync(
+        request ChannelRequestMessage,
+        authorizationCompletion TaskCompletionSource[bool]?,
+        cancellation CancellationToken
+    ) bool {
         var request = request
         if string.IsNullOrEmpty(request.RequestType) {
             throw SshConnectionException("Channel request type not specified.", SshDisconnectReason.ProtocolError)
@@ -304,11 +315,13 @@ open class SshChannel : IDisposable {
         if request.RequestType == ChannelRequestTypes.ExitStatus {
             let signal = request.ConvertTo[ChannelSignalMessage]()
             this.exitStatus = signal.ExitStatus
+            authorizationCompletion?.TrySetResult(true)
             return true
         } else if request.RequestType == ChannelRequestTypes.ExitSignal {
             let signal = request.ConvertTo[ChannelSignalMessage]()
             this.exitSignal = signal.ExitSignal
             this.exitErrorMessage = signal.ErrorMessage
+            authorizationCompletion?.TrySetResult(true)
             return true
         } else if request.RequestType == ChannelRequestTypes.Signal {
             request = request.ConvertTo[ChannelSignalMessage]()
@@ -376,6 +389,7 @@ open class SshChannel : IDisposable {
             if continuation != nil {
                 await continuation(response).ConfigureAwait(false)
             }
+            authorizationCompletion?.TrySetResult(sshRequestArgs.IsAuthorized)
         }
         await taskChain.RunInSequence(
             () -> sendResponseMessageTask(args),
@@ -385,6 +399,7 @@ open class SshChannel : IDisposable {
                     SshTraceEventIds.ChannelRequestFailed,
                     "Channel request run in sequence failed with exception $ex."
                 )
+                authorizationCompletion?.TrySetResult(false)
             },
             () -> requestTask(serviceType, serviceConfig),
             cancellation

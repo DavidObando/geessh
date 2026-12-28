@@ -392,6 +392,39 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
     @InlineData(false, true)
     @InlineData(true, false)
     @InlineData(true, true)
+    async func OpenChannelWithAsyncRequest(serverExtension bool, clientExtension bool) {
+        InitializeSessionPair(serverExtension, clientExtension)
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        var serverRequest ChannelRequestMessage? = nil
+        this.serverSession.ChannelOpening += (sender object?, e SshChannelOpeningEventArgs) -> {
+            e.Channel.Request += (sender object?, e SshRequestEventArgs[ChannelRequestMessage]) -> {
+                serverRequest = e.Request
+                e.ResponseTask = Task.Run[SshMessage](
+                    async func () SshMessage {
+                        await Task.Delay(100)
+                        return ChannelSuccessMessage()
+                    }
+                )
+            }
+        }
+        let serverChannelTask = this.serverSession.AcceptChannelAsync()
+        const testRequestType = "test"
+        let clientRequest = ChannelRequestMessage{RequestType: testRequestType, WantReply: true}
+        let clientChannel = await this
+            .clientSession
+            .OpenChannelAsync(ChannelOpenMessage(), clientRequest)
+            .WithTimeout(ChannelTests.Timeout)
+        let serverChannel = await serverChannelTask.WithTimeout(ChannelTests.Timeout)
+        Assert.NotNull(clientChannel)
+        Assert.NotNull(serverRequest)
+        Assert.Equal(testRequestType, serverRequest!!.RequestType)
+    }
+
+    @Theory
+    @InlineData(false, false)
+    @InlineData(false, true)
+    @InlineData(true, false)
+    @InlineData(true, true)
     async func OpenChannelWithRequestNoReply(serverExtension bool, clientExtension bool) {
         InitializeSessionPair(serverExtension, clientExtension)
         await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
