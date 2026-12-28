@@ -67,6 +67,23 @@ open class MetricsTests : IDisposable {
     }
 
     @Fact
+    async func MeasureSessionBytesWithoutMac() {
+        using let noSecurityPair = SessionPair(SshSessionConfiguration.NoSecurity, SshSessionConfiguration.NoSecurity)
+        await noSecurityPair.ConnectAsync(authenticate: false).WithTimeout(MetricsTests.Timeout)
+        let (clientChannel, serverChannel) = await noSecurityPair.OpenChannelAsync().WithTimeout(MetricsTests.Timeout)
+        let client = noSecurityPair.ClientSession
+        let server = noSecurityPair.ServerSession
+        Assert.NotEqual(int64(0), client.Metrics.BytesSent)
+        Assert.NotEqual(int64(0), server.Metrics.BytesReceived)
+        let initialClientBytesSent = client.Metrics.BytesSent
+        let initialServerBytesReceived = server.Metrics.BytesReceived
+        let data = [][]uint8{[4096]uint8}
+        await SendDataBetweenChannelsAsync(data, clientChannel, serverChannel)
+        Assert.True(client.Metrics.BytesSent - initialClientBytesSent >= int64(4096))
+        Assert.True(server.Metrics.BytesReceived - initialServerBytesReceived >= int64(4096))
+    }
+
+    @Fact
     async func MeasureSessionMessages() {
         let channels = await OpenClientChannelAsync()
         let initialClientMessagesSent = this.clientSession.Metrics.MessagesSent

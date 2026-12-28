@@ -234,6 +234,8 @@ open class SshServerSession : SshSession {
             for message in messagesToResend {
                 await reconnectSession.Protocol!!.SendMessageAsync(message, cancellation).ConfigureAwait(false)
             }
+            // Send any messages that were queued while reconnecting, then clear the flag.
+            await reconnectSession.ContinueSendBlockedMessagesAfterReconnectAsync(cancellation).ConfigureAwait(false)
             // Now this server session is invalid because the client reconnected to another one.
             Dispose(SshConnectionException("Reconnected.", SshDisconnectReason.None))
         } finally {

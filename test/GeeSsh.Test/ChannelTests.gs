@@ -110,6 +110,76 @@ open class ChannelTests : IDisposable {
         await clientChannelClosedCompletion.Task.WithTimeout(ChannelTests.Timeout)
     }
 
+    private async func WaitForMessageCount(count() -> int64, expected int64) bool {
+        let stopwatch = Stopwatch.StartNew()
+        while stopwatch.Elapsed < ChannelTests.Timeout {
+            if count() >= expected {
+                return true
+            }
+            await Task.Delay(10)
+        }
+        return false
+    }
+
+    @Fact
+    async func RemoteChannelCloseIsAnsweredWithOneClose() {
+        let channels = await OpenClientChannelAsync()
+        let serverClosedCompletion = TaskCompletionSource[bool]()
+        channels.Server.Closed += (sender object?, e SshChannelClosedEventArgs) -> serverClosedCompletion.TrySetResult(
+            true
+        )
+        let clientSent = this.clientSession.Metrics.MessagesSent
+        let serverSent = this.serverSession.Metrics.MessagesSent
+        let clientReceived = this.clientSession.Metrics.MessagesReceived
+        await channels.Client.CloseAsync().WithTimeout(ChannelTests.Timeout)
+        await serverClosedCompletion.Task.WithTimeout(ChannelTests.Timeout)
+        // The server must answer the client's close with its own close.
+        Assert.True(await WaitForMessageCount(() -> this.clientSession.Metrics.MessagesReceived, clientReceived + 1))
+        // Neither side may send more than one close (the reply must not trigger another reply).
+        await Task.Delay(100)
+        Assert.Equal(clientSent + 1, this.clientSession.Metrics.MessagesSent)
+        Assert.Equal(serverSent + 1, this.serverSession.Metrics.MessagesSent)
+        Assert.Equal(clientReceived + 1, this.clientSession.Metrics.MessagesReceived)
+        Assert.False(this.clientSession.IsClosed)
+        Assert.False(this.serverSession.IsClosed)
+    }
+
+    @Fact
+    async func SimultaneousChannelCloseSendsOneClosePerSide() {
+        let channels = await OpenClientChannelAsync()
+        let clientSent = this.clientSession.Metrics.MessagesSent
+        let serverSent = this.serverSession.Metrics.MessagesSent
+        await Task.WhenAll(channels.Client.CloseAsync(), channels.Server.CloseAsync()).WithTimeout(ChannelTests.Timeout)
+        await Task.Delay(100)
+        Assert.Equal(clientSent + 1, this.clientSession.Metrics.MessagesSent)
+        Assert.Equal(serverSent + 1, this.serverSession.Metrics.MessagesSent)
+    }
+
+    @Fact
+    async func RemoteChannelCloseIsAnsweredWhileSenderWaitsForWindow() {
+        let windowSize = SshChannel.DefaultMaxPacketSize
+        let channels = await OpenClientChannelAsync(clientMaxWindowSize: windowSize)
+        // Receive data without adjusting the window, so the server's sender blocks.
+        let clientReceivedData = TaskCompletionSource[bool]()
+        channels.Client.DataReceived += (sender object?, data GeeSsh.Buffer) -> clientReceivedData.TrySetResult(true)
+        let serverClosedCompletion = TaskCompletionSource[bool]()
+        channels.Server.Closed += (sender object?, e SshChannelClosedEventArgs) -> serverClosedCompletion.TrySetResult(
+            true
+        )
+        using let sendCancellation = CancellationTokenSource()
+        let sendTask = channels.Server.SendAsync(GeeSsh.Buffer(int32(windowSize) * 2), sendCancellation.Token)
+        await clientReceivedData.Task.WithTimeout(ChannelTests.Timeout)
+        Assert.False(sendTask.IsCompleted)
+        let clientReceived = this.clientSession.Metrics.MessagesReceived
+        await channels.Client.CloseAsync().WithTimeout(ChannelTests.Timeout)
+        await serverClosedCompletion.Task.WithTimeout(ChannelTests.Timeout)
+        Assert.True(await WaitForMessageCount(() -> this.clientSession.Metrics.MessagesReceived, clientReceived + 1))
+        sendCancellation.Cancel()
+        try {
+            await sendTask.WithTimeout(ChannelTests.Timeout)
+        } catch (OperationCanceledException) { }
+    }
+
     @Fact
     async func OpenChannelCancelByOpener() {
         await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
@@ -140,6 +210,32 @@ open class ChannelTests : IDisposable {
             Assert.Equal(("${"OpenChannelCancelByAcceptor"}" + `
 Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChannelException](ex)).Message)
         }
+    }
+
+    @Fact
+    async func OpenChannelRejectedLocallyClosesChannel() {
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        let serverChannelTask = this.serverSession.AcceptChannelAsync()
+        this.clientSession.ChannelOpening += (sender object?, e SshChannelOpeningEventArgs) -> {
+            if !e.IsRemoteRequest {
+                e.FailureReason = SshChannelOpenFailureReason.AdministrativelyProhibited
+            }
+            return
+        }
+        let ex = await Assert.ThrowsAsync[SshChannelException](
+            async () -> {
+                await this.clientSession.OpenChannelAsync().WithTimeout(ChannelTests.Timeout)
+                return
+            }
+        )
+        Assert.Equal(SshChannelOpenFailureReason.AdministrativelyProhibited, ex.OpenFailureReason)
+        await serverChannelTask.WithTimeout(ChannelTests.Timeout)
+        Assert.Equal(0, this.clientSession.Channels.Count)
+        let stopwatch = Stopwatch.StartNew()
+        while this.serverSession.Channels.Count != 0 && stopwatch.Elapsed < ChannelTests.Timeout {
+            await Task.Delay(10)
+        }
+        Assert.Equal(0, this.serverSession.Channels.Count)
     }
 
     @Fact
@@ -499,6 +595,38 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         await SendDataFromClientToServerChannelAsync(data, channels.Client, channels.Server)
     }
 
+    @Theory
+    @InlineData(uint32(65536), uint32(65536))
+    @InlineData(uint32(65536), uint32(5242880))
+    @InlineData(uint32(5242880), uint32(65536))
+    async func SendChannelDataWithNonDefaultWindowSize(clientMaxWindowSize uint32, serverMaxWindowSize uint32) {
+        let channels = await OpenClientChannelAsync(clientMaxWindowSize, serverMaxWindowSize)
+        await SendAndReceiveWithTimeoutAsync(channels.Client, channels.Server, int(serverMaxWindowSize) * 2 + 1)
+        await SendAndReceiveWithTimeoutAsync(channels.Server, channels.Client, int(clientMaxWindowSize) * 2 + 1)
+    }
+
+    private async func SendAndReceiveWithTimeoutAsync(sender SshChannel, receiver SshChannel, dataSize int) {
+        let data = [dataSize]uint8
+        for var i = 0; i < data.Length; i++ {
+            data[i] = uint8((i & 0xFF))
+        }
+        let receivingStream = MemoryStream()
+        let receivedCompletion = TaskCompletionSource[[]uint8]()
+        let handler EventHandler[GeeSsh.Buffer] = (s object?, bytes GeeSsh.Buffer) -> {
+            var bytes = bytes
+            receivingStream.Write(bytes.Array, bytes.Offset, bytes.Count)
+            if receivingStream.Length >= int64(dataSize) {
+                receivedCompletion.TrySetResult(receivingStream.ToArray())
+            }
+            receiver.AdjustWindow(uint32(bytes.Count))
+        }
+        receiver.DataReceived += handler
+        await sender.SendAsync(data, this.timeoutToken).WithTimeout(ChannelTests.Timeout)
+        let receivedData = await receivedCompletion.Task.WithTimeout(ChannelTests.Timeout)
+        receiver.DataReceived -= handler
+        Assert.Equal(data, receivedData)
+    }
+
     @Fact
     async func SendIncreasingChannelData() {
         // This test is designed to catch bugs related to expanding send/receive buffers.
@@ -616,6 +744,45 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         await expectedDataCollected.Task
         await sendTask
         await serverChannel.CloseAsync()
+    }
+
+    private async func StartSendBlockedOnWindowAsync()(SshChannel, SshChannel, Task) {
+        await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
+        let serverChannelTask = this.serverSession.AcceptChannelAsync()
+        let clientChannel = await this
+            .clientSession
+            .OpenChannelAsync(channelType: nil, cancellation: this.timeoutToken)
+            .WithTimeout(ChannelTests.Timeout)
+        let serverChannel = await serverChannelTask.WithTimeout(ChannelTests.Timeout)
+        let windowFilled = CreateTcs()
+        var dataReceived = 0
+        clientChannel.DataReceived += (sender object?, data GeeSsh.Buffer) -> {
+            dataReceived += data.Count
+            if dataReceived >= WindowSize {
+                windowFilled.TrySetResult(default(object))
+            }
+        }
+        // No cancellation token: only closing the channel can end the wait for window credit.
+        let sendTask = serverChannel.SendAsync([WindowSize * 2]uint8, CancellationToken.None)
+        await windowFilled.Task.WithTimeout(ChannelTests.Timeout)
+        Assert.False(sendTask.IsCompleted)
+        return (clientChannel, serverChannel, sendTask)
+    }
+
+    @Fact
+    async func RemoteCloseEndsSendBlockedOnWindow() {
+        let (clientChannel, serverChannel, sendTask) = await StartSendBlockedOnWindowAsync()
+        await clientChannel.CloseAsync().WithTimeout(ChannelTests.Timeout)
+        await Assert.ThrowsAsync[ObjectDisposedException](() -> sendTask.WithTimeout(ChannelTests.Timeout))
+        Assert.True(serverChannel.IsClosed)
+    }
+
+    @Fact
+    async func LocalCloseEndsSendBlockedOnWindow() {
+        let (clientChannel, serverChannel, sendTask) = await StartSendBlockedOnWindowAsync()
+        await serverChannel.CloseAsync().WithTimeout(ChannelTests.Timeout)
+        await Assert.ThrowsAsync[ObjectDisposedException](() -> sendTask.WithTimeout(ChannelTests.Timeout))
+        await TestTaskExtensions.WaitUntil(() -> clientChannel.IsClosed).WithTimeout(ChannelTests.Timeout)
     }
 
     private func CreateTcs() TaskCompletionSource[object] -> CreateTcs[object]()
