@@ -1227,13 +1227,25 @@ open class SshSession : IDisposable {
             let channel SshChannel? = Channels.FirstOrDefault((c SshChannel) -> c.RemoteChannelId == remoteChannelId)
             if channel != nil && sessionChannelRequest.Request != nil {
                 sessionChannelRequest.Request!!.WantReply = false // Avoid redundant reply.
-                if await channel.HandleRequestAsync(sessionChannelRequest.Request!!, cancellation).ConfigureAwait(
-                    false
-                ) {
-                    result.SetResult(SessionRequestSuccessMessage())
-                } else {
-                    result.SetResult(SessionRequestFailureMessage())
+                // The channel may complete the request asynchronously (via a response task), so wait
+                // for its final authorization result. The session task chain below awaits the result,
+                // which keeps session request responses in order without blocking message dispatch.
+                let authorizationCompletion = TaskCompletionSource[bool](
+                    TaskCreationOptions.RunContinuationsAsynchronously
+                )
+                await channel.HandleRequestAsync(sessionChannelRequest.Request!!, authorizationCompletion, cancellation)
+                    .ConfigureAwait(false)
+                let completeRequestAsync = async () -> {
+                    let isAuthorized = await authorizationCompletion.Task.ConfigureAwait(false)
+                    result.SetResult(
+                        if isAuthorized {
+                            cast[SshMessage](SessionRequestSuccessMessage())
+                        } else {
+                            cast[SshMessage](SessionRequestFailureMessage())
+                        }
+                    )
                 }
+                let _ = completeRequestAsync()
             } else {
                 result.SetResult(SessionRequestFailureMessage())
             }
