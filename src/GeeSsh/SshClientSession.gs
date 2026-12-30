@@ -168,7 +168,7 @@ open class SshClientSession : SshSession {
     }
 
     private func FailServiceRequests(ex Exception) {
-        var pendingRequests[]TaskCompletionSource[bool]
+        var pendingRequests []TaskCompletionSource[bool]
         lock this.serviceRequests {
             pendingRequests = this.serviceRequests.Values.ToArray()
             this.serviceRequests.Clear()
@@ -285,7 +285,7 @@ open class SshClientSession : SshSession {
     }
 
     private async func ReconnectInternalAsync(stream Stream, cancellation CancellationToken) {
-        let previousSessionId[]?uint8 = SessionId
+        let previousSessionId []?uint8 = SessionId
         let previousProtocolInstance SshProtocol? = this.Protocol
         let kexService KeyExchangeService? = GetService[KeyExchangeService]()
         let previousHostKey IKeyPair? = kexService?.HostKey
@@ -296,7 +296,7 @@ open class SshClientSession : SshSession {
             previousProtocolInstance.Extensions?.ContainsKey(SshProtocolExtensionNames.SessionReconnect) != true {
             throw InvalidOperationException("Reconnect was not enabled for this session.")
         }
-        var newSessionId[]uint8
+        var newSessionId []uint8
         var reconnectToken Buffer
         try {
             // Reconnecting will temporarily create a new session ID.
@@ -305,11 +305,7 @@ open class SshClientSession : SshSession {
             let algorithms SshSessionAlgorithms? = Algorithms
             if SessionId == nil || algorithms == nil || algorithms.Signer == nil {
                 throw SshConnectionException(
-                    if IsClosed {
-                        "Connection lost while encrypting."
-                    } else {
-                        "Session is not encrypted."
-                    }
+                    if IsClosed { "Connection lost while encrypting." } else { "Session is not encrypted." }
                 )
             }
             // Ensure the client is not reconnecting to a different server.

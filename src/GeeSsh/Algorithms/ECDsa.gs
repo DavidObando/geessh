@@ -15,10 +15,8 @@ open class ECDsa : PublicKeyAlgorithm {
     }
 
     open override func GenerateKeyPair(keySizeInBits int32? = nil) IKeyPair {
-        if keySizeInBits != nil && !this.KeyAlgorithmName.EndsWith(
-            "nistp" + keySizeInBits.ToString(),
-            StringComparison.Ordinal
-        ) {
+        if keySizeInBits != nil &&
+            !this.KeyAlgorithmName.EndsWith("nistp" + keySizeInBits.ToString(), StringComparison.Ordinal) {
             throw ArgumentException("Key size $keySizeInBits does not match algorithm ${this.KeyAlgorithmName}")
         }
         return GeeSsh.Algorithms.ECDsa.KeyPair.Generate(KeyAlgorithmName)
@@ -288,7 +286,6 @@ open class ECDsa : PublicKeyAlgorithm {
 
         func Dispose() {
             // Do not dispose the key pair - this class does not own it.
-
         }
     }
 

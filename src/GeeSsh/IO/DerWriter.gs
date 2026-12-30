@@ -58,7 +58,7 @@ struct DerWriter : IEquatable[DerWriter] {
         return result
     }
 
-    func ToArray()[]uint8 {
+    func ToArray() []uint8 {
         return ToBuffer().ToArray()
     }
 
@@ -107,7 +107,8 @@ struct DerWriter : IEquatable[DerWriter] {
         if oidValue == nil || oidValue.Value == nil {
             throw ArgumentNullException("oidValue")
         }
-        let values = oidValue.Value!!
+        let values = oidValue
+            .Value!!
             .Split('.')
             .Select((v string) -> int32.Parse(v, CultureInfo.InvariantCulture))
             .ToArray()

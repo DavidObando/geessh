@@ -13,9 +13,9 @@ import System.Text
 /// conveniences.
 @DebuggerDisplay("{ToString(),nq}")
 struct Buffer : IEquatable[Buffer], ICollection[uint8] {
-    private let array[]uint8
+    private let array []uint8
 
-    private init(array[]uint8, offset int32, count int32) {
+    private init(array []uint8, offset int32, count int32) {
         this.array = array
         this.Offset = offset
         this.Count = count
@@ -25,7 +25,7 @@ struct Buffer : IEquatable[Buffer], ICollection[uint8] {
         init([size]uint8, 0, size)
     }
 
-    prop Array[]uint8 -> this.array ?? EmptyArray
+    prop Array []uint8 -> this.array ?? EmptyArray
 
     prop Offset int32 {
         get;
@@ -65,7 +65,7 @@ struct Buffer : IEquatable[Buffer], ICollection[uint8] {
 
     /// Gets the buffer data as a byte array. If the buffer does not cover the whole array,
     /// this may be a copy of the buffer's array segment.
-    func ToArray()[]uint8 {
+    func ToArray() []uint8 {
         if this.Offset == 0 && this.Count == this.Array.Length {
             return Array
         }
@@ -85,7 +85,7 @@ struct Buffer : IEquatable[Buffer], ICollection[uint8] {
         return buffer.Memory
     }
 
-    func operator implicit(array[]uint8) Buffer {
+    func operator implicit(array []uint8) Buffer {
         return Buffer.From(array ?? Array.Empty[uint8]())
     }
 
@@ -143,7 +143,7 @@ struct Buffer : IEquatable[Buffer], ICollection[uint8] {
         return Array.Skip(Offset).Take(Count).Contains(item)
     }
 
-    private func (ICollection[uint8]) CopyTo(array[]uint8, arrayIndex int32) {
+    private func (ICollection[uint8]) CopyTo(array []uint8, arrayIndex int32) {
         Array.Copy(Array, Offset, array, arrayIndex, Count)
     }
 
@@ -187,13 +187,7 @@ struct Buffer : IEquatable[Buffer], ICollection[uint8] {
             for var i = lineOffset; i < lineOffset + 16; i++ {
                 if i < max {
                     let c = char(this[i])
-                    s.Append(
-                        if c > ' ' && c <= char(127) {
-                            c
-                        } else {
-                            '.'
-                        }
-                    )
+                    s.Append(if c > ' ' && c <= char(127) { c } else { '.' })
                 } else {
                     s.Append(' ')
                 }
@@ -207,11 +201,11 @@ struct Buffer : IEquatable[Buffer], ICollection[uint8] {
     }
 
     shared {
-        private let EmptyArray[]uint8 = Array.Empty[uint8]()
+        private let EmptyArray []uint8 = Array.Empty[uint8]()
         let Empty Buffer = default(Buffer)
-        func From(array[]uint8) Buffer -> From(array, 0, array?.Length ?? 0)
+        func From(array []uint8) Buffer -> From(array, 0, array?.Length ?? 0)
 
-        func From(array[]?uint8, offset int32, count int32) Buffer {
+        func From(array []?uint8, offset int32, count int32) Buffer {
             if array == nil {
                 throw ArgumentNullException("array")
             }
@@ -260,28 +254,20 @@ struct Buffer : IEquatable[Buffer], ICollection[uint8] {
             return result
         }
 
-        private func MakeCrcTable()[]uint32 {
+        private func MakeCrcTable() []uint32 {
             var c uint32
             let table = [256]uint32
             for var n uint32 = uint32(0); n < uint32(256); n++ {
                 c = n
                 for var k uint32 = uint32(0); k < uint32(8); k++ {
-                    c = uint32(
-                        (
-                            if (c & uint32(1)) != uint32(0) {
-                                0xedb88320U ^ (c >> 1)
-                            } else {
-                                c >> 1
-                            }
-                        )
-                    )
+                    c = uint32((if (c & uint32(1)) != uint32(0) { 0xedb88320U ^ (c >> 1) } else { c >> 1 }))
                 }
                 table[n] = c
             }
             return table
         }
 
-        private var crcTable[]?uint32
+        private var crcTable []?uint32
 
         private func Crc32(data Buffer) string {
             var data = data

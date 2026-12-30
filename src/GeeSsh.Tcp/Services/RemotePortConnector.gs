@@ -37,10 +37,8 @@ abstract class RemotePortConnector : SshService {
         }
         request.AddressToBind = IPAddressConversions.ToString(RemoteIPAddress)
         request.Port = uint32(RemotePort)
-        let response PortForwardSuccessMessage? = await Session.RequestAsync[PortForwardSuccessMessage](
-            request,
-            cancellation
-        )
+        let response PortForwardSuccessMessage? = await Session
+            .RequestAsync[PortForwardSuccessMessage](request, cancellation)
             .ConfigureAwait(false)
         var result = false
         if response != nil {
@@ -73,7 +71,6 @@ abstract class RemotePortConnector : SshService {
             } catch (Exception) {
                 // Don't throw from Dispose().
                 // Exception details have already been traced.
-
             }
         }
         base.Dispose(disposing)

@@ -73,11 +73,7 @@ internal class KeyExchangeService : SshService {
 
     private func CreateKeyExchangeInitMessage() KeyExchangeInitMessage {
         // Reference RFC 8308: Signaling of Extension Negotiation in Key Exchange.
-        let extinfo = if Session is SshServerSession {
-            ServerExtensionInfoSignal
-        } else {
-            ClientExtensionInfoSignal
-        }
+        let extinfo = if Session is SshServerSession { ServerExtensionInfoSignal } else { ClientExtensionInfoSignal }
         let message = KeyExchangeInitMessage{
             KeyExchangeAlgorithms: Session.Config.AvailableKeyExchangeAlgorithms.Concat([]string{extinfo}).ToArray(),
             ServerHostKeyAlgorithms: GetPublicKeyAlgorithms().ToArray()
@@ -142,11 +138,13 @@ internal class KeyExchangeService : SshService {
         if this.exchangeContext == nil {
             throw SshConnectionException("Key exchange not started.", SshDisconnectReason.ProtocolError)
         }
-        this.exchangeContext!!.KeyExchange = ChooseAlgorithm(
-            "KeyExchange",
-            Session.Config.AvailableKeyExchangeAlgorithms,
-            message.KeyExchangeAlgorithms
-        )
+        this
+            .exchangeContext!!
+            .KeyExchange = ChooseAlgorithm(
+                "KeyExchange",
+                Session.Config.AvailableKeyExchangeAlgorithms,
+                message.KeyExchangeAlgorithms
+            )
         if this.exchangeContext!!.KeyExchange == "none" {
             Session.Trace.TraceEvent(
                 TraceEventType.Verbose,
@@ -160,41 +158,51 @@ internal class KeyExchangeService : SshService {
             await Session.HandleMessageAsync(NewKeysMessage(), cancellation).ConfigureAwait(false)
             return
         } else {
-            this.exchangeContext!!.PublicKey = ChooseAlgorithm(
-                "PublicKey",
-                GetPublicKeyAlgorithms(),
-                message.ServerHostKeyAlgorithms
-            )
-            this.exchangeContext!!.ClientEncryption = ChooseAlgorithm(
-                "ClientEncryption",
-                Session.Config.AvailableEncryptionAlgorithms,
-                message.EncryptionAlgorithmsClientToServer
-            )
-            this.exchangeContext!!.ServerEncryption = ChooseAlgorithm(
-                "ServerEncryption",
-                Session.Config.AvailableEncryptionAlgorithms,
-                message.EncryptionAlgorithmsServerToClient
-            )
-            this.exchangeContext!!.ClientHmac = ChooseAlgorithm(
-                "ClientHmac",
-                Session.Config.AvailableHmacAlgorithms,
-                message.MacAlgorithmsClientToServer
-            )
-            this.exchangeContext!!.ServerHmac = ChooseAlgorithm(
-                "ServerHmac",
-                Session.Config.AvailableHmacAlgorithms,
-                message.MacAlgorithmsServerToClient
-            )
-            this.exchangeContext!!.ClientCompression = ChooseAlgorithm(
-                "ClientCompression",
-                Session.Config.AvailableCompressionAlgorithms,
-                message.CompressionAlgorithmsClientToServer
-            )
-            this.exchangeContext!!.ServerCompression = ChooseAlgorithm(
-                "ServerCompression",
-                Session.Config.AvailableCompressionAlgorithms,
-                message.CompressionAlgorithmsServerToClient
-            )
+            this
+                .exchangeContext!!
+                .PublicKey = ChooseAlgorithm("PublicKey", GetPublicKeyAlgorithms(), message.ServerHostKeyAlgorithms)
+            this
+                .exchangeContext!!
+                .ClientEncryption = ChooseAlgorithm(
+                    "ClientEncryption",
+                    Session.Config.AvailableEncryptionAlgorithms,
+                    message.EncryptionAlgorithmsClientToServer
+                )
+            this
+                .exchangeContext!!
+                .ServerEncryption = ChooseAlgorithm(
+                    "ServerEncryption",
+                    Session.Config.AvailableEncryptionAlgorithms,
+                    message.EncryptionAlgorithmsServerToClient
+                )
+            this
+                .exchangeContext!!
+                .ClientHmac = ChooseAlgorithm(
+                    "ClientHmac",
+                    Session.Config.AvailableHmacAlgorithms,
+                    message.MacAlgorithmsClientToServer
+                )
+            this
+                .exchangeContext!!
+                .ServerHmac = ChooseAlgorithm(
+                    "ServerHmac",
+                    Session.Config.AvailableHmacAlgorithms,
+                    message.MacAlgorithmsServerToClient
+                )
+            this
+                .exchangeContext!!
+                .ClientCompression = ChooseAlgorithm(
+                    "ClientCompression",
+                    Session.Config.AvailableCompressionAlgorithms,
+                    message.CompressionAlgorithmsClientToServer
+                )
+            this
+                .exchangeContext!!
+                .ServerCompression = ChooseAlgorithm(
+                    "ServerCompression",
+                    Session.Config.AvailableCompressionAlgorithms,
+                    message.CompressionAlgorithmsServerToClient
+                )
         }
         if Session is SshClientSession {
             this.exchangeContext!!.ServerKexInitPayload = message.ToBuffer().ToArray()
@@ -202,7 +210,9 @@ internal class KeyExchangeService : SshService {
             let alreadySentGuess = this.exchangeContext!!.ExchangeValue != nil
             // Check if the negotiated algorithm is the one preferred by THIS side.
             // This means if there was a "guess" at kex initialization then it was correct.
-            let negotiatedKexAlgorithmIsPreferred = this.exchangeContext!!.KeyExchange == Session
+            let negotiatedKexAlgorithmIsPreferred = this
+                .exchangeContext!!
+                .KeyExchange == Session
                 .Config
                 .AvailableKeyExchangeAlgorithms
                 .FirstOrDefault()
@@ -213,7 +223,12 @@ internal class KeyExchangeService : SshService {
                 )
                 if kexAlgorithm != nil {
                     this.exchangeContext!!.Exchange = kexAlgorithm.CreateKeyExchange()
-                    this.exchangeContext!!.ExchangeValue = this.exchangeContext!!.Exchange!!.StartKeyExchange()
+                    this
+                        .exchangeContext!!
+                        .ExchangeValue = this
+                        .exchangeContext!!
+                        .Exchange!!
+                        .StartKeyExchange()
                         .ToArray()
                     let reply = KeyExchangeDhInitMessage{E: this.exchangeContext!!.ExchangeValue!!}
                     await Session.SendMessageAsync(reply, cancellation).ConfigureAwait(false)
@@ -232,16 +247,12 @@ internal class KeyExchangeService : SshService {
                 // The remote side indicated it is sending a guess immediately following.
                 // Check if the negotiated algorithm is the one preferred by the OTHER side.
                 // If so, the following "guess" will be correct. Otherwise it must be ignored.
-                let negotiatedKexAlgorithmIsPreferred = this.exchangeContext!!.KeyExchange == message
+                let negotiatedKexAlgorithmIsPreferred = this
+                    .exchangeContext!!
+                    .KeyExchange == message
                     .KeyExchangeAlgorithms
                     ?.FirstOrDefault()
-                let guessResult = (
-                    if negotiatedKexAlgorithmIsPreferred {
-                        "correct"
-                    } else {
-                        "incorrect"
-                    }
-                )
+                let guessResult = (if negotiatedKexAlgorithmIsPreferred { "correct" } else { "incorrect" })
                 let traceMessage = "Client's ${"KeyExchange"} guess " +
                     "(${this.exchangeContext!!.KeyExchange}) was $guessResult."
                 Session.Trace.TraceEvent(TraceEventType.Verbose, SshTraceEventIds.AlgorithmNegotiation, traceMessage)
@@ -337,17 +348,19 @@ internal class KeyExchangeService : SshService {
         let decipher = clientEncryption?.CreateCipher(false, clientCipherKey, clientCipherIV)
         let signer = serverHmac?.CreateSigner(serverHmacKey)
         let verifier = clientHmac?.CreateVerifier(clientHmacKey)
-        this.exchangeContext!!.NewAlgorithms = SshSessionAlgorithms{
-            PublicKeyAlgorithmName: this.exchangeContext!!.PublicKey,
-            Cipher: cipher,
-            Decipher: decipher,
-            Signer: signer,
-            Verifier: verifier,
-            MessageSigner: cipher as IMessageSigner ?? signer,
-            MessageVerifier: decipher as IMessageVerifier ?? verifier,
-            Compressor: Session.Config.GetCompressionAlgorithm(this.exchangeContext!!.ServerCompression),
-            Decompressor: Session.Config.GetCompressionAlgorithm(this.exchangeContext!!.ClientCompression)
-        }
+        this
+            .exchangeContext!!
+            .NewAlgorithms = SshSessionAlgorithms{
+                PublicKeyAlgorithmName: this.exchangeContext!!.PublicKey,
+                Cipher: cipher,
+                Decipher: decipher,
+                Signer: signer,
+                Verifier: verifier,
+                MessageSigner: cipher as IMessageSigner ?? signer,
+                MessageVerifier: decipher as IMessageVerifier ?? verifier,
+                Compressor: Session.Config.GetCompressionAlgorithm(this.exchangeContext!!.ServerCompression),
+                Decompressor: Session.Config.GetCompressionAlgorithm(this.exchangeContext!!.ClientCompression)
+            }
         clientCipherIV.Clear()
         clientCipherKey.Clear()
         clientHmacKey.Clear()
@@ -379,7 +392,7 @@ internal class KeyExchangeService : SshService {
         let serverEncryption = Session.Config.GetEncryptionAlgorithm(this.exchangeContext!!.ServerEncryption)
         let serverHmac = Session.Config.GetHmacAlgorithm(this.exchangeContext!!.ServerHmac)
         let clientHmac = Session.Config.GetHmacAlgorithm(this.exchangeContext!!.ClientHmac)
-        let clientExchangeValue[]?uint8 = this.exchangeContext!!.ExchangeValue
+        let clientExchangeValue []?uint8 = this.exchangeContext!!.ExchangeValue
         let serverExchangeValue = message.F
         if keyExchange == nil || publicKeyAlg == nil || clientExchangeValue == nil {
             throw SshConnectionException(
@@ -430,17 +443,19 @@ internal class KeyExchangeService : SshService {
         let decipher = serverEncryption?.CreateCipher(false, serverCipherKey, serverCipherIV)
         let signer = clientHmac?.CreateSigner(clientHmacKey)
         let verifier = serverHmac?.CreateVerifier(serverHmacKey)
-        this.exchangeContext!!.NewAlgorithms = SshSessionAlgorithms{
-            PublicKeyAlgorithmName: this.exchangeContext!!.PublicKey,
-            Cipher: cipher,
-            Decipher: decipher,
-            Signer: signer,
-            Verifier: verifier,
-            MessageSigner: cipher as IMessageSigner ?? signer,
-            MessageVerifier: decipher as IMessageVerifier ?? verifier,
-            Compressor: Session.Config.GetCompressionAlgorithm(this.exchangeContext!!.ClientCompression),
-            Decompressor: Session.Config.GetCompressionAlgorithm(this.exchangeContext!!.ServerCompression)
-        }
+        this
+            .exchangeContext!!
+            .NewAlgorithms = SshSessionAlgorithms{
+                PublicKeyAlgorithmName: this.exchangeContext!!.PublicKey,
+                Cipher: cipher,
+                Decipher: decipher,
+                Signer: signer,
+                Verifier: verifier,
+                MessageSigner: cipher as IMessageSigner ?? signer,
+                MessageVerifier: decipher as IMessageVerifier ?? verifier,
+                Compressor: Session.Config.GetCompressionAlgorithm(this.exchangeContext!!.ClientCompression),
+                Decompressor: Session.Config.GetCompressionAlgorithm(this.exchangeContext!!.ServerCompression)
+            }
         clientCipherIV.Clear()
         clientCipherKey.Clear()
         clientHmacKey.Clear()
@@ -537,10 +552,10 @@ internal class KeyExchangeService : SshService {
     ) {
         var writer = SshDataWriter(
             GeeSsh.Buffer(
-                4 + sharedSecret.Count + exchangeHash.Count + Math.Max(
-                    1 + (Session.SessionId?.Length ?? 0),
-                    keyExchange.DigestLength
-                )
+                4 +
+                    sharedSecret.Count +
+                    exchangeHash.Count +
+                    Math.Max(1 + (Session.SessionId?.Length ?? 0), keyExchange.DigestLength)
             )
         )
         writer.WriteBinary(sharedSecret)
@@ -621,9 +636,9 @@ internal class KeyExchangeService : SshService {
         prop ServerHmac string?
         prop ClientCompression string?
         prop ServerCompression string?
-        prop ClientKexInitPayload[]?uint8
-        prop ServerKexInitPayload[]?uint8
-        prop ExchangeValue[]?uint8
+        prop ClientKexInitPayload []?uint8
+        prop ServerKexInitPayload []?uint8
+        prop ExchangeValue []?uint8
         prop Exchange IKeyExchange?
         prop NewAlgorithms SshSessionAlgorithms?
         prop IsExtensionInfoRequested bool

@@ -126,7 +126,6 @@ open class TerminalRequestMessage : ChannelRequestMessage {
         // }
         // }
         //
-
     }
 
     protected open override func OnWrite(ref writer SshDataWriter) {

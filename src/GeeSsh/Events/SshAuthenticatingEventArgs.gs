@@ -43,7 +43,7 @@ open class SshAuthenticatingEventArgs {
         clientUsername string? = nil,
         cancellation CancellationToken = default(CancellationToken)
     ) {
-        let Validate = func (
+        let Validate = func(
             usernameRequired bool = false,
             passwordRequired bool = false,
             publicKeyRequired bool = false,

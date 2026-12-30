@@ -108,7 +108,7 @@ open class MetricsTests : IDisposable {
         let data = [][]uint8{[]uint8{1}}
         await SendDataBetweenChannelsAsync(data, channels.Client, channels.Server)
         await SendDataBetweenChannelsAsync(data, channels.Server, channels.Client)
-        let ValidateLatency = func (metrics SessionMetrics) {
+        let ValidateLatency = func(metrics SessionMetrics) {
             Assert.NotEqual(float32(0.0f), metrics.LatencyMaxMs)
             Assert.NotEqual(float32(0.0f), metrics.LatencyAverageMs)
             Assert.NotEqual(float32(0.0f), metrics.LatencyMinMs)
@@ -125,10 +125,11 @@ open class MetricsTests : IDisposable {
         await OpenClientChannelAsync()
         await this.clientSession.CloseAsync(SshDisconnectReason.ByApplication)
         await this.serverSession.CloseAsync(SshDisconnectReason.ByApplication)
-        await TestTaskExtensions.WaitUntil(
-            () -> this.clientSession.Metrics.LatencyCurrentMs == float32(0.0f) &&
-                this.serverSession.Metrics.LatencyCurrentMs == float32(0.0f)
-        )
+        await TestTaskExtensions
+            .WaitUntil(
+                () -> this.clientSession.Metrics.LatencyCurrentMs == float32(0.0f) &&
+                    this.serverSession.Metrics.LatencyCurrentMs == float32(0.0f)
+            )
             .WithTimeout(MetricsTests.Timeout)
     }
 
@@ -138,7 +139,7 @@ open class MetricsTests : IDisposable {
         let serverContour = SessionContour(256)
         let clientContourTask = clientContour.CollectMetricsAsync(this.clientSession.Metrics)
         let serverContourTask = serverContour.CollectMetricsAsync(this.serverSession.Metrics)
-        let ValidateContour = func (contour SessionContour) {
+        let ValidateContour = func(contour SessionContour) {
             // Normally the interval should be 1 second, but tests tests need to work
             // on very slow build machines where the interval could grow larger.
             Assert.Contains(
@@ -337,7 +338,7 @@ open class MetricsTests : IDisposable {
             PrivateInstanceBinding
         )
 
-        private async func SendDataBetweenChannelsAsync(data[][]uint8, channelA SshChannel, channelB SshChannel) {
+        private async func SendDataBetweenChannelsAsync(data [][]uint8, channelA SshChannel, channelB SshChannel) {
             var receivingStream MemoryStream? = nil
             var receivedCompletion TaskCompletionSource[[]uint8]? = nil
             var expectedDataLength = 0

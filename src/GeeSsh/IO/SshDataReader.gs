@@ -71,13 +71,9 @@ struct SshDataReader : IEquatable[SshDataReader] {
         return encoding.GetString(bytes.Array, bytes.Offset, bytes.Count)
     }
 
-    func ReadList(encoding Encoding)[]string {
+    func ReadList(encoding Encoding) []string {
         let stringList = ReadString(encoding)
-        return if stringList.Length == 0 {
-            Array.Empty[string]()
-        } else {
-            stringList.Split(',')
-        }
+        return if stringList.Length == 0 { Array.Empty[string]() } else { stringList.Split(',') }
     }
 
     func ReadBigInt(lengthInBits bool = false) BigInt {

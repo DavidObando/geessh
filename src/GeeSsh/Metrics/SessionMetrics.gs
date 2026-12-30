@@ -161,19 +161,7 @@ class SessionMetrics {
             "Bytes S/R: $BytesSent / $BytesReceived; " +
             "Reconnections: $Reconnections; "
         // Show extra precision for a low-latency connection.
-        let format = (
-            if this.latencyMin >= 10000 {
-                "F0"
-            } else {
-                (
-                    if this.latencyMin >= 1000 {
-                        "F1"
-                    } else {
-                        "F2"
-                    }
-                )
-            }
-        )
+        let format = (if this.latencyMin >= 10000 { "F0" } else { (if this.latencyMin >= 1000 { "F1" } else { "F2" }) })
         if this.latencyMax > 0 {
             s += string.Format(
                 CultureInfo.InvariantCulture,

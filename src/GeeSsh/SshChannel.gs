@@ -395,19 +395,20 @@ open class SshChannel : IDisposable {
             }
             authorizationCompletion?.TrySetResult(sshRequestArgs.IsAuthorized)
         }
-        await taskChain.RunInSequence(
-            () -> sendResponseMessageTask(args),
-            (ex Exception) -> {
-                Trace.TraceEvent(
-                    TraceEventType.Error,
-                    SshTraceEventIds.ChannelRequestFailed,
-                    "Channel request run in sequence failed with exception $ex."
-                )
-                authorizationCompletion?.TrySetResult(false)
-            },
-            () -> requestTask(serviceType, serviceConfig),
-            cancellation
-        )
+        await taskChain
+            .RunInSequence(
+                () -> sendResponseMessageTask(args),
+                (ex Exception) -> {
+                    Trace.TraceEvent(
+                        TraceEventType.Error,
+                        SshTraceEventIds.ChannelRequestFailed,
+                        "Channel request run in sequence failed with exception $ex."
+                    )
+                    authorizationCompletion?.TrySetResult(false)
+                },
+                () -> requestTask(serviceType, serviceConfig),
+                cancellation
+            )
             .ConfigureAwait(false)
         return args.IsAuthorized
     }
@@ -482,10 +483,11 @@ open class SshChannel : IDisposable {
     /// @remarks This method is `async void` because callers should not be expected to wait for it.
     private async func TrySendAdjustWindowMessage(bytesToAdd uint32) void {
         try {
-            await Session.SendMessageAsync(
-                ChannelWindowAdjustMessage{RecipientChannel: RemoteChannelId, BytesToAdd: bytesToAdd},
-                CancellationToken.None
-            )
+            await Session
+                .SendMessageAsync(
+                    ChannelWindowAdjustMessage{RecipientChannel: RemoteChannelId, BytesToAdd: bytesToAdd},
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false)
         } catch (ex Exception) {
             Trace.TraceEvent(
@@ -546,12 +548,12 @@ open class SshChannel : IDisposable {
                         signal.RecipientChannel = RemoteChannelId
                         await Session.SendMessageAsync(signal, cancellation).ConfigureAwait(false)
                     }
-                    await Session.SendMessageAsync(ChannelCloseMessage{RecipientChannel: RemoteChannelId}, cancellation)
+                    await Session
+                        .SendMessageAsync(ChannelCloseMessage{RecipientChannel: RemoteChannelId}, cancellation)
                         .ConfigureAwait(false)
                 }
             } catch (ObjectDisposedException) {
                 // The session was already closed.
-
             } finally {
                 if acquiredSemaphore {
                     this.sendSemaphore.TryRelease()
@@ -587,24 +589,17 @@ open class SshChannel : IDisposable {
 
     private async func SendCloseReplyAsync() {
         try {
-            await Session.SendMessageAsync(
-                ChannelCloseMessage{RecipientChannel: RemoteChannelId},
-                CancellationToken.None
-            )
+            await Session
+                .SendMessageAsync(ChannelCloseMessage{RecipientChannel: RemoteChannelId}, CancellationToken.None)
                 .ConfigureAwait(false)
         } catch (Exception) {
             // The session was closed or disconnected; failures have already been traced.
-
         }
     }
 
     private func RaiseClosedEvent(closedByRemote bool = false) {
         let metricsMessage = " (S: ${Metrics.BytesSent}, R: ${Metrics.BytesReceived})"
-        let originMessage = if closedByRemote {
-            "remotely"
-        } else {
-            "locally"
-        }
+        let originMessage = if closedByRemote { "remotely" } else { "locally" }
         var closedMessage string
         var args SshChannelClosedEventArgs
         if (this.exitStatus != nil) {
@@ -650,16 +645,11 @@ open class SshChannel : IDisposable {
                         } catch (Exception) {
                             // Don't throw from Dispose().
                             // Exception details have already been traced.
-
                         }
                     }
                 }
                 this.localClosed = true
-                let message = if Session.IsClosed {
-                    "$Session closed."
-                } else {
-                    "${this} disposed."
-                }
+                let message = if Session.IsClosed { "$Session closed." } else { "${this} disposed." }
                 Trace.TraceEvent(TraceEventType.Verbose, SshTraceEventIds.ChannelClosed, message)
                 ClosedEventHandler?(this, SshChannelClosedEventArgs("SIGABRT", message))
             }

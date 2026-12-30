@@ -307,11 +307,7 @@ open class Pkcs8KeyFormatter : IKeyFormatter {
             let parameters = ECParameters{
                 Curve: curve,
                 Q: ECPoint{X: x.ToArray(), Y: y.ToArray()},
-                D: if privateKeyBytes.Count > 0 {
-                    privateKeyBytes.ToArray()
-                } else {
-                    default([]?uint8)
-                }
+                D: if privateKeyBytes.Count > 0 { privateKeyBytes.ToArray() } else { default([]?uint8) }
             }
             let keyPair = GeeSsh.Algorithms.ECDsa.KeyPair()
             keyPair.ImportParameters(parameters)
@@ -325,7 +321,6 @@ open class Pkcs8KeyFormatter : IKeyFormatter {
             var keyWriter = DerWriter()
             if includePrivate {
                 keyWriter.WriteInteger(BigInt.FromInt32(0)) // version
-
             }
             keyWriter.WriteInteger(BigInt.FromByteArray(parameters.Modulus!!, unsigned: true))
             keyWriter.WriteInteger(BigInt.FromByteArray(parameters.Exponent!!, unsigned: true))

@@ -66,13 +66,6 @@ open class SshRequestEventArgs[T SshMessage] {
     }
 
     open override func ToString() string {
-        return "RequestType: $RequestType" +
-            (
-            if Request != nil {
-                ", Request: $Request"
-            } else {
-                string.Empty
-            }
-        )
+        return "RequestType: $RequestType" + (if Request != nil { ", Request: $Request" } else { string.Empty })
     }
 }

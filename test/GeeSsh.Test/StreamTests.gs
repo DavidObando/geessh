@@ -52,7 +52,7 @@ open class StreamTests : IDisposable {
 
     @Theory
     @MemberData("GetTestChannelData", MemberType = typeof(ChannelTests))
-    async func StreamData(data[][]uint8) {
+    async func StreamData(data [][]uint8) {
         await OpenChannelAsync()
         let clientStream = SshStream(this.clientChannel)
         let serverStream = SshStream(this.serverChannel)

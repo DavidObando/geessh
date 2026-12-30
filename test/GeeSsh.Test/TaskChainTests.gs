@@ -32,7 +32,7 @@ open class TaskChainTests {
         TaskChain.Dispose()
         // Act
         await TaskChain.RunInSequence(
-            func () Task {
+            func() Task {
                 return Task.CompletedTask
             },
             (e Exception) -> {
@@ -51,7 +51,7 @@ open class TaskChainTests {
         let syncRoot = SystemObject()
         let random = Random()
         let taskNumbers = List[int32]()
-        let CreateTask = func (iteration int32) async () -> void {
+        let CreateTask = func(iteration int32) async () -> void {
             return async () -> {
                 var delayMs int32
                 lock syncRoot {
@@ -106,7 +106,7 @@ open class TaskChainTests {
         await firstStarted.Task.WithTimeout(timeout)
         using let cancellationSource = CancellationTokenSource()
         await TaskChain.RunInSequence(
-            func () Task {
+            func() Task {
                 lock syncRoot {
                     started.Add(2)
                 }
@@ -117,7 +117,7 @@ open class TaskChainTests {
         )
         cancellationSource.Cancel()
         await TaskChain.RunInSequence(
-            func () Task {
+            func() Task {
                 lock syncRoot {
                     started.Add(3)
                 }
@@ -146,14 +146,14 @@ open class TaskChainTests {
         var taskRan = false
         var preTaskRan = false
         await TaskChain.RunInSequence(
-            func () Task {
+            func() Task {
                 taskRan = true
                 return Task.CompletedTask
             },
             (e Exception) -> {
                 exception = e
             },
-            func () Task {
+            func() Task {
                 preTaskRan = true
                 return Task.CompletedTask
             },

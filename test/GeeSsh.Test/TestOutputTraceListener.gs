@@ -29,7 +29,6 @@ open class TestOutputTraceListener : TraceListener {
                 TestOutput.WriteLine(this.lineBuilder.ToString())
             } catch (InvalidOperationException) {
                 // This can happen if the test has already completed.
-
             }
             this.lineBuilder.Clear()
         }

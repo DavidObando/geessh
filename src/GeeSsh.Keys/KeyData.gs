@@ -48,9 +48,9 @@ open class KeyData {
     }
 
     /// Gets or sets the formatted key bytes.
-    private var _data[]uint8 = Array.Empty[uint8]()
+    private var _data []uint8 = Array.Empty[uint8]()
 
-    prop Data[]uint8 {
+    prop Data []uint8 {
         get {
             return _data
         }
@@ -61,20 +61,8 @@ open class KeyData {
 
     func EncodePem() string {
         let hyphens = SystemString('-', this.hyphenCount)
-        let separator = (
-            if this.hyphenCount < 5 {
-                " "
-            } else {
-                string.Empty
-            }
-        )
-        let quote = (
-            if this.quoteHeaders {
-                "\""
-            } else {
-                string.Empty
-            }
-        )
+        let separator = (if this.hyphenCount < 5 { " " } else { string.Empty })
+        let quote = (if this.quoteHeaders { "\"" } else { string.Empty })
         let s = StringBuilder()
         {
             let __handler0 IFormatProvider? = CultureInfo.InvariantCulture
@@ -118,23 +106,19 @@ open class KeyData {
         return s.ToString()
     }
 
-    internal func EncodePemBytes()[]uint8 {
+    internal func EncodePemBytes() []uint8 {
         return Encoding.UTF8.GetBytes(EncodePem())
     }
 
     internal func EncodeSshPublicKey() string {
-        return KeyType + " " + Convert.ToBase64String(Data) +
-            (
-            if Headers.TryGetValue("Comment", out var comment) {
-                " " + comment
-            } else {
-                string.Empty
-            }
-        ) +
+        return KeyType +
+            " " +
+            Convert.ToBase64String(Data) +
+            (if Headers.TryGetValue("Comment", out var comment) { " " + comment } else { string.Empty }) +
             Environment.NewLine
     }
 
-    internal func EncodeSshPublicKeyBytes()[]uint8 {
+    internal func EncodeSshPublicKeyBytes() []uint8 {
         return Encoding.UTF8.GetBytes(EncodeSshPublicKey())
     }
 
@@ -159,12 +143,12 @@ open class KeyData {
                 .Cast[Capture]()
                 .Select((c Capture) -> ParsePemHeader(c.Value))
                 .ToDictionary(
-                (kv KeyValuePair[string, string]) -> kv.Key,
-                (kv KeyValuePair[string, string]) -> kv.Value,
-                StringComparer.OrdinalIgnoreCase
-            )
+                    (kv KeyValuePair[string, string]) -> kv.Key,
+                    (kv KeyValuePair[string, string]) -> kv.Value,
+                    StringComparer.OrdinalIgnoreCase
+                )
             let base64Data = match.Groups["data"].Value
-            var data[]uint8
+            var data []uint8
             try {
                 data = Convert.FromBase64String(base64Data)
             } catch (FormatException) {
@@ -175,7 +159,7 @@ open class KeyData {
             return true
         }
 
-        internal func TryDecodePemBytes(input[]uint8, out result KeyData?) bool {
+        internal func TryDecodePemBytes(input []uint8, out result KeyData?) bool {
             if input.Length < 3 || input[0] != uint8('-') || input[1] != uint8('-') || input[2] != uint8('-') {
                 result = nil
                 return false

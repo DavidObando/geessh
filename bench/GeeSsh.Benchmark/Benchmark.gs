@@ -75,28 +75,15 @@ abstract class Benchmark : IAsyncDisposable {
             let minIndex = measurements.IndexOf(min)
             let max = measurements.Max()
             let maxIndex = measurements.IndexOf(max)
-            let refinedMeasurements = measurements.Where((m decimal, i int32) -> i != minIndex && i != maxIndex)
+            let refinedMeasurements = measurements
+                .Where((m decimal, i int32) -> i != minIndex && i != maxIndex)
                 .ToList()
             let allEqual = (min == max)
             Console.Write("{0,-24}", measurement)
             for value in measurements {
-                if !allEqual &&
-                    value == (
-                    if higherIsBetter {
-                        min
-                    } else {
-                        max
-                    }
-                ) {
+                if !allEqual && value == (if higherIsBetter { min } else { max }) {
                     Console.ForegroundColor = ConsoleColor.Red
-                } else if !allEqual &&
-                    value == (
-                    if higherIsBetter {
-                        max
-                    } else {
-                        min
-                    }
-                ) {
+                } else if !allEqual && value == (if higherIsBetter { max } else { min }) {
                     Console.ForegroundColor = ConsoleColor.Green
                 }
                 Console.Write(" {0,8:F2}", value)
@@ -115,7 +102,7 @@ abstract class Benchmark : IAsyncDisposable {
 
     open func DisposeAsync() ValueTask;
     shared {
-        async func Main(args[]string) {
+        async func Main(args []string) {
             var nameList List[string]? = nil
             var runCount = 7
             var jsonPath string? = nil
@@ -143,260 +130,260 @@ abstract class Benchmark : IAsyncDisposable {
             let benchmarks = Dictionary[string, () -> Benchmark]()
             benchmarks.Add(
                 "session",
-                func () Benchmark {
+                func() Benchmark {
                     return SessionSetupBenchmark(withLatency: false)
                 }
             )
             benchmarks.Add(
                 "session-with-latency",
-                func () Benchmark {
+                func() Benchmark {
                     return SessionSetupBenchmark(withLatency: true)
                 }
             )
             benchmarks.Add(
                 "encrypted-10",
-                func () Benchmark {
+                func() Benchmark {
                     return ThroughputBenchmark(t, messageSize: 10, withEncryption: true)
                 }
             )
             benchmarks.Add(
                 "encrypted-200",
-                func () Benchmark {
+                func() Benchmark {
                     return ThroughputBenchmark(t, messageSize: 200, withEncryption: true)
                 }
             )
             benchmarks.Add(
                 "encrypted-50000",
-                func () Benchmark {
+                func() Benchmark {
                     return ThroughputBenchmark(t, messageSize: 50_000, withEncryption: true)
                 }
             )
             benchmarks.Add(
                 "encrypted-1000000",
-                func () Benchmark {
+                func() Benchmark {
                     return ThroughputBenchmark(t, messageSize: 1_000_000, withEncryption: true)
                 }
             )
             benchmarks.Add(
                 "unencrypted-10",
-                func () Benchmark {
+                func() Benchmark {
                     return ThroughputBenchmark(t, messageSize: 10, withEncryption: false)
                 }
             )
             benchmarks.Add(
                 "unencrypted-200",
-                func () Benchmark {
+                func() Benchmark {
                     return ThroughputBenchmark(t, messageSize: 200, withEncryption: false)
                 }
             )
             benchmarks.Add(
                 "unencrypted-50000",
-                func () Benchmark {
+                func() Benchmark {
                     return ThroughputBenchmark(t, messageSize: 50_000, withEncryption: false)
                 }
             )
             benchmarks.Add(
                 "unencrypted-1000000",
-                func () Benchmark {
+                func() Benchmark {
                     return ThroughputBenchmark(t, messageSize: 1_000_000, withEncryption: false)
                 }
             )
             benchmarks.Add(
                 "portforward-ipv4",
-                func () Benchmark {
+                func() Benchmark {
                     return PortForwardBenchmark(IPAddress.Loopback, IPAddress.Loopback.ToString())
                 }
             )
             benchmarks.Add(
                 "portforward-ipv4-localhost",
-                func () Benchmark {
+                func() Benchmark {
                     return PortForwardBenchmark(IPAddress.Loopback, "localhost")
                 }
             )
             benchmarks.Add(
                 "portforward-ipv6",
-                func () Benchmark {
+                func() Benchmark {
                     return PortForwardBenchmark(IPAddress.IPv6Loopback, IPAddress.IPv6Loopback.ToString())
                 }
             )
             benchmarks.Add(
                 "portforward-ipv6-localhost",
-                func () Benchmark {
+                func() Benchmark {
                     return PortForwardBenchmark(IPAddress.IPv6Loopback, "localhost")
                 }
             )
             // Encryption benchmarks
             benchmarks.Add(
                 "enc-aes256gcm-1024",
-                func () Benchmark {
+                func() Benchmark {
                     return EncryptionBenchmark(SshAlgorithms.Encryption.Aes256Gcm, 1024)
                 }
             )
             benchmarks.Add(
                 "enc-aes256gcm-32768",
-                func () Benchmark {
+                func() Benchmark {
                     return EncryptionBenchmark(SshAlgorithms.Encryption.Aes256Gcm, 32768)
                 }
             )
             benchmarks.Add(
                 "enc-aes256gcm-65536",
-                func () Benchmark {
+                func() Benchmark {
                     return EncryptionBenchmark(SshAlgorithms.Encryption.Aes256Gcm, 65536)
                 }
             )
             benchmarks.Add(
                 "enc-aes256cbc-32768",
-                func () Benchmark {
+                func() Benchmark {
                     return EncryptionBenchmark(SshAlgorithms.Encryption.Aes256Cbc, 32768)
                 }
             )
             benchmarks.Add(
                 "enc-aes256ctr-32768",
-                func () Benchmark {
+                func() Benchmark {
                     return EncryptionBenchmark(SshAlgorithms.Encryption.Aes256Ctr, 32768)
                 }
             )
             // HMAC benchmarks
             benchmarks.Add(
                 "hmac-sha256",
-                func () Benchmark {
+                func() Benchmark {
                     return HmacBenchmark(SshAlgorithms.Hmac.HmacSha256)
                 }
             )
             benchmarks.Add(
                 "hmac-sha512",
-                func () Benchmark {
+                func() Benchmark {
                     return HmacBenchmark(SshAlgorithms.Hmac.HmacSha512)
                 }
             )
             benchmarks.Add(
                 "hmac-sha256-etm",
-                func () Benchmark {
+                func() Benchmark {
                     return HmacBenchmark(SshAlgorithms.Hmac.HmacSha256Etm)
                 }
             )
             benchmarks.Add(
                 "hmac-sha512-etm",
-                func () Benchmark {
+                func() Benchmark {
                     return HmacBenchmark(SshAlgorithms.Hmac.HmacSha512Etm)
                 }
             )
             // KEX benchmarks
             benchmarks.Add(
                 "kex-ecdh-p256",
-                func () Benchmark {
+                func() Benchmark {
                     return KeyExchangeBenchmark(SshAlgorithms.KeyExchange.EcdhNistp256)
                 }
             )
             benchmarks.Add(
                 "kex-ecdh-p384",
-                func () Benchmark {
+                func() Benchmark {
                     return KeyExchangeBenchmark(SshAlgorithms.KeyExchange.EcdhNistp384)
                 }
             )
             benchmarks.Add(
                 "kex-ecdh-p521",
-                func () Benchmark {
+                func() Benchmark {
                     return KeyExchangeBenchmark(SshAlgorithms.KeyExchange.EcdhNistp521)
                 }
             )
             benchmarks.Add(
                 "kex-dh-group14",
-                func () Benchmark {
+                func() Benchmark {
                     return KeyExchangeBenchmark(SshAlgorithms.KeyExchange.DHGroup14Sha256)
                 }
             )
             benchmarks.Add(
                 "kex-dh-group16",
-                func () Benchmark {
+                func() Benchmark {
                     return KeyExchangeBenchmark(SshAlgorithms.KeyExchange.DHGroup16Sha512)
                 }
             )
             // Keygen benchmarks
             benchmarks.Add(
                 "keygen-rsa-2048",
-                func () Benchmark {
+                func() Benchmark {
                     return KeygenBenchmark(SshAlgorithms.PublicKey.RsaWithSha256, 2048)
                 }
             )
             benchmarks.Add(
                 "keygen-rsa-4096",
-                func () Benchmark {
+                func() Benchmark {
                     return KeygenBenchmark(SshAlgorithms.PublicKey.RsaWithSha256, 4096)
                 }
             )
             benchmarks.Add(
                 "keygen-ecdsa-p256",
-                func () Benchmark {
+                func() Benchmark {
                     return KeygenBenchmark(SshAlgorithms.PublicKey.ECDsaSha2Nistp256, 256)
                 }
             )
             benchmarks.Add(
                 "keygen-ecdsa-p384",
-                func () Benchmark {
+                func() Benchmark {
                     return KeygenBenchmark(SshAlgorithms.PublicKey.ECDsaSha2Nistp384, 384)
                 }
             )
             benchmarks.Add(
                 "keygen-ecdsa-p521",
-                func () Benchmark {
+                func() Benchmark {
                     return KeygenBenchmark(SshAlgorithms.PublicKey.ECDsaSha2Nistp521, 521)
                 }
             )
             // Signature benchmarks
             benchmarks.Add(
                 "sig-rsa-sha256",
-                func () Benchmark {
+                func() Benchmark {
                     return SignatureBenchmark(SshAlgorithms.PublicKey.RsaWithSha256, 2048)
                 }
             )
             benchmarks.Add(
                 "sig-rsa-sha512",
-                func () Benchmark {
+                func() Benchmark {
                     return SignatureBenchmark(SshAlgorithms.PublicKey.RsaWithSha512, 2048)
                 }
             )
             benchmarks.Add(
                 "sig-ecdsa-p256",
-                func () Benchmark {
+                func() Benchmark {
                     return SignatureBenchmark(SshAlgorithms.PublicKey.ECDsaSha2Nistp256, 256)
                 }
             )
             benchmarks.Add(
                 "sig-ecdsa-p384",
-                func () Benchmark {
+                func() Benchmark {
                     return SignatureBenchmark(SshAlgorithms.PublicKey.ECDsaSha2Nistp384, 384)
                 }
             )
             benchmarks.Add(
                 "sig-ecdsa-p521",
-                func () Benchmark {
+                func() Benchmark {
                     return SignatureBenchmark(SshAlgorithms.PublicKey.ECDsaSha2Nistp521, 521)
                 }
             )
             // Protocol serialization benchmarks
             benchmarks.Add(
                 "msg-channel-data",
-                func () Benchmark {
+                func() Benchmark {
                     return ChannelDataSerializationBenchmark()
                 }
             )
             benchmarks.Add(
                 "msg-channel-open",
-                func () Benchmark {
+                func() Benchmark {
                     return ChannelOpenSerializationBenchmark()
                 }
             )
             benchmarks.Add(
                 "msg-kex-init",
-                func () Benchmark {
+                func() Benchmark {
                     return KeyExchangeInitSerializationBenchmark()
                 }
             )
             // Protocol KEX cycle benchmark
             benchmarks.Add(
                 "kex-cycle-ecdh-p384",
-                func () Benchmark {
+                func() Benchmark {
                     return KexCycleBenchmark()
                 }
             )

@@ -158,10 +158,10 @@ open class SshServerSession : SshSession {
             for reconnectableSession in reconnectableSessions {
                 if reconnectableSession != this &&
                     VerifyReconnectToken(
-                    reconnectableSession.SessionId!!,
-                    SessionId!!,
-                    reconnectRequest.ClientReconnectToken
-                ) {
+                        reconnectableSession.SessionId!!,
+                        SessionId!!,
+                        reconnectRequest.ClientReconnectToken
+                    ) {
                     reconnectSession = reconnectableSession
                     reconnectableSessions.Remove(reconnectSession)
                     break
@@ -195,7 +195,8 @@ open class SshServerSession : SshSession {
             // Restore the current session protocol and put the old session back in the collection.
             // Messages queued since reconnecting started go to the old protocol, which keeps them
             // in order with later messages to be re-sent after a later reconnect.
-            await reconnectSession.ContinueSendBlockedMessagesAfterReconnectAsync(CancellationToken.None)
+            await reconnectSession
+                .ContinueSendBlockedMessagesAfterReconnectAsync(CancellationToken.None)
                 .ConfigureAwait(false)
             lock reconnectableSessions {
                 reconnectableSessions.Add(reconnectSession)

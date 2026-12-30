@@ -76,7 +76,7 @@ internal class JsonResultWriter {
 
     private class ResultFile {
         prop Metadata MetadataResult
-        prop Suites[]SuiteResult
+        prop Suites []SuiteResult
     }
 
     private class MetadataResult {
@@ -104,7 +104,7 @@ internal class JsonResultWriter {
     private class MetricResult {
         prop Name string
         prop Unit string
-        prop Values[]float64
+        prop Values []float64
         prop HigherIsBetter bool
     }
 

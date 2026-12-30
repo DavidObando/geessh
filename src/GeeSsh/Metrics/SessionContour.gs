@@ -31,13 +31,13 @@ class SessionContour : IDisposable {
     private var interval int64 = InitialInterval
 
     // Each of these arrays holds one metric per interval.
-    private let bytesSent[]int64
+    private let bytesSent []int64
 
-    private let bytesReceived[]int64
-    private let latencyMin[]float32
-    private let latencyMax[]float32
-    private let latencySum[]float64
-    private let latencyCount[]int64
+    private let bytesReceived []int64
+    private let latencyMin []float32
+    private let latencyMax []float32
+    private let latencySum []float64
+    private let latencyCount []int64
 
     /// Queue of contour updates to be processed in a background task.
     private let updateQueue ConcurrentQueue[ContourUpdate] = ConcurrentQueue[ContourUpdate]()
@@ -69,15 +69,7 @@ class SessionContour : IDisposable {
             () -> IntervalCount,
             (i int32) -> {
                 let count = this.latencyCount[i]
-                return float32(
-                    (
-                        if count == int64(0) {
-                            float64(0.0)
-                        } else {
-                            this.latencySum[i] / float64(count)
-                        }
-                    )
-                )
+                return float32((if count == int64(0) { float64(0.0) } else { this.latencySum[i] / float64(count) }))
             }
         )
     }
@@ -230,17 +222,7 @@ class SessionContour : IDisposable {
             a float32,
             b float32,
             f(float32, float32) -> float32
-        ) -> if a == float32(0.0f) {
-            b
-        } else {
-            (
-                if b == float32(0.0f) {
-                    a
-                } else {
-                    f(a, b)
-                }
-            )
-        }
+        ) -> if a == float32(0.0f) { b } else { (if b == float32(0.0f) { a } else { f(a, b) }) }
         let halfMaxIntervals = MaxIntervals / 2
         for var i = 0; i < halfMaxIntervals; i++ {
             let iA = 2 * i
@@ -412,11 +394,7 @@ class SessionContour : IDisposable {
                         }
                         case SessionMetric.LatencyAverage {
                             sessionContour.latencySum[i] = int32(bytes[offset + m]) * scales[m]
-                            sessionContour.latencyCount[i] = if bytes[offset + m] == uint8(0) {
-                                0
-                            } else {
-                                1
-                            }
+                            sessionContour.latencyCount[i] = if bytes[offset + m] == uint8(0) { 0 } else { 1 }
                         }
                         case SessionMetric.BytesSent {
                             sessionContour.bytesSent[i] = int64(bytes[offset + m]) * int64(scales[m])

@@ -47,11 +47,7 @@ open class PublicKeyRequestMessage : AuthenticationRequestMessage {
         clientUsername string? = nil
     ) : base(
         serviceName,
-        if clientHostname != nil {
-            AuthenticationMethods.HostBased
-        } else {
-            AuthenticationMethods.PublicKey
-        },
+        if clientHostname != nil { AuthenticationMethods.HostBased } else { AuthenticationMethods.PublicKey },
         username
     ) {
         if algorithm == nil {

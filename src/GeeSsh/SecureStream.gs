@@ -160,9 +160,9 @@ open class SecureStream : Stream {
                     )
                 }
                 if !(
-                    await clientSession.AuthenticateClientAsync(this.ClientCredentials!!, cancellation).ConfigureAwait(
-                        false
-                    )
+                    await clientSession
+                        .AuthenticateClientAsync(this.ClientCredentials!!, cancellation)
+                        .ConfigureAwait(false)
                 ) {
                     throw SshConnectionException(
                         "Client authentication failed.",
@@ -222,10 +222,10 @@ open class SecureStream : Stream {
                     .Session
                     .Trace
                     .TraceEvent(
-                    TraceEventType.Verbose,
-                    SshTraceEventIds.ChannelClosed,
-                    "${"SecureStream"} ${this.Session} closing."
-                )
+                        TraceEventType.Verbose,
+                        SshTraceEventIds.ChannelClosed,
+                        "${"SecureStream"} ${this.Session} closing."
+                    )
             }
             if let stream = this.Stream {
                 cast[IDisposable](stream).Dispose()
@@ -278,22 +278,27 @@ open class SecureStream : Stream {
 
     private prop ConnectedStream SshStream -> this.Stream ?? throw InvalidOperationException("Stream is not connected.")
 
-    open override func Read(buffer[]uint8, offset int32, count int32) int32 {
+    open override func Read(buffer []uint8, offset int32, count int32) int32 {
         return ConnectedStream.Read(buffer, offset, count)
     }
 
-    open override func Write(buffer[]uint8, offset int32, count int32) {
+    open override func Write(buffer []uint8, offset int32, count int32) {
         ConnectedStream.Write(buffer, offset, count)
     }
 
-    open override async func ReadAsync(buffer[]uint8, offset int32, count int32, cancellation CancellationToken) int32 {
+    open override async func ReadAsync(
+        buffer []uint8,
+        offset int32,
+        count int32,
+        cancellation CancellationToken
+    ) int32 {
         if !(await this.ConnectCompletion.Task.ConfigureAwait(false)) {
             return 0
         }
         return await ConnectedStream.ReadAsync(buffer, offset, count, cancellation).ConfigureAwait(false)
     }
 
-    open override async func WriteAsync(buffer[]uint8, offset int32, count int32, cancellation CancellationToken) {
+    open override async func WriteAsync(buffer []uint8, offset int32, count int32, cancellation CancellationToken) {
         if !(await this.ConnectCompletion.Task.ConfigureAwait(false)) {
             throw ObjectDisposedException("SecureStream")
         }

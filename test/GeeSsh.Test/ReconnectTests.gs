@@ -100,7 +100,8 @@ open class ReconnectTests : IDisposable {
     private async func ReconnectAsync(waitUntilDisconnected bool = true, mockLatency int32 = 0) {
         if waitUntilDisconnected {
             // Avoid test timing problems by waiting until the sessions are fully disconnected.
-            await TestTaskExtensions.WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
+            await TestTaskExtensions
+                .WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
                 .WithTimeout(ReconnectTests.Timeout)
         }
         Assert.False(this.serverSession.IsClosed, "Server session should not be closed before reconnecting.")
@@ -473,9 +474,9 @@ open class ReconnectTests : IDisposable {
         }
         const messageCount = testKeyRotationThreshold / largeMessageSize + 5
         for var i = 0; i < messageCount; i++ {
-            await clientChannel.SendAsync(largeData, cancellation).WithTimeout(
-                TimeSpan.FromSeconds(ReconnectTests.Timeout.TotalSeconds * float64(2.0))
-            )
+            await clientChannel
+                .SendAsync(largeData, cancellation)
+                .WithTimeout(TimeSpan.FromSeconds(ReconnectTests.Timeout.TotalSeconds * float64(2.0)))
         }
     }
 
@@ -534,7 +535,8 @@ open class ReconnectTests : IDisposable {
         this.sessionPair.Disconnect()
         await this.clientDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
         await this.serverDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
-        await TestTaskExtensions.WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
+        await TestTaskExtensions
+            .WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
             .WithTimeout(ReconnectTests.Timeout)
         // Make the first reconnect attempt fail, and send while it is in progress.
         this.reconnectableSessions.Clear()
@@ -655,7 +657,8 @@ open class ReconnectTests : IDisposable {
         await this.clientDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
         await this.serverDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
         // Avoid test timing problems by waiting until the sessions are fully disconnected.
-        await TestTaskExtensions.WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
+        await TestTaskExtensions
+            .WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
             .WithTimeout(ReconnectTests.Timeout)
         let newServerSession = SshServerSession(
             SshSessionConfiguration.DefaultWithReconnect,
@@ -687,7 +690,8 @@ open class ReconnectTests : IDisposable {
         await this.clientDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
         await this.serverDisconnectedCompletion.Task.WithTimeout(ReconnectTests.Timeout)
         // Avoid test timing problems by waiting until the sessions are fully disconnected.
-        await TestTaskExtensions.WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
+        await TestTaskExtensions
+            .WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
             .WithTimeout(ReconnectTests.Timeout)
         let newServerSession = SshServerSession(
             SshSessionConfiguration.DefaultWithReconnect,
@@ -726,24 +730,20 @@ open class ReconnectTests : IDisposable {
             let stream = SshStream(channel)
             var receiveCount = 0
             let receiveBuffer = [4]uint8
-            let name = if channel.Session is SshClientSession {
-                "Client"
-            } else {
-                "Server"
-            }
+            let name = if channel.Session is SshClientSession { "Client" } else { "Server" }
             while true {
                 var sent = false
                 let message = BitConverter.GetBytes(receiveCount)
                 try {
                     channel.Session.Trace.TraceInformation("$name sending ${receiveCount:x2}")
-                    await stream.WriteAsync(message, 0, message.Length, cancellation).WithTimeout(
-                        ReconnectTests.Timeout
-                    )
+                    await stream
+                        .WriteAsync(message, 0, message.Length, cancellation)
+                        .WithTimeout(ReconnectTests.Timeout)
                     sent = true
                     channel.Session.Trace.TraceInformation("$name receiving ${receiveCount:x2}")
-                    await stream.ReadAsync(receiveBuffer, 0, receiveBuffer.Length, cancellation).WithTimeout(
-                        ReconnectTests.Timeout
-                    )
+                    await stream
+                        .ReadAsync(receiveBuffer, 0, receiveBuffer.Length, cancellation)
+                        .WithTimeout(ReconnectTests.Timeout)
                     Assert.Equal(receiveCount, BitConverter.ToInt32(receiveBuffer, 0))
                     channel.Session.Trace.TraceInformation("$name verified ${receiveCount:x2}")
                 } catch (OperationCanceledException) when cancellation.IsCancellationRequested {
@@ -753,10 +753,10 @@ open class ReconnectTests : IDisposable {
                         .Session
                         .Trace
                         .TraceEvent(
-                        TraceEventType.Error,
-                        0,
-                        "$name failed to ${(if sent { "receive" } else { "send" })} ${receiveCount:x2}: $ex"
-                    )
+                            TraceEventType.Error,
+                            0,
+                            "$name failed to ${(if sent { "receive" } else { "send" })} ${receiveCount:x2}: $ex"
+                        )
                     stream.Close()
                     rethrow
                 }
@@ -776,16 +776,18 @@ open class ReconnectTests : IDisposable {
         // Disconnect and reconnect.
         cast[IDisposable](this.sessionPair.ServerStream).Dispose()
         this.sessionPair.ClientStream.MockDisconnect(Exception("Mock disconnect."), 36)
-        await TestTaskExtensions.WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
+        await TestTaskExtensions
+            .WaitUntil(() -> !this.clientSession.IsConnected && !this.serverSession.IsConnected)
             .WithTimeout(ReconnectTests.Timeout)
         let serverBytesReceivedBeforeReconnect = serverChannel.Metrics.BytesReceived
         let clientBytesReceivedBeforeReconnect = clientChannel.Metrics.BytesReceived
         await ReconnectAsync(mockLatency: 10)
         // Verify some messages were received after reconnection.
-        await TestTaskExtensions.WaitUntil(
-            () -> serverChannel.Metrics.BytesReceived > serverBytesReceivedBeforeReconnect &&
-                clientChannel.Metrics.BytesReceived > clientBytesReceivedBeforeReconnect
-        )
+        await TestTaskExtensions
+            .WaitUntil(
+                () -> serverChannel.Metrics.BytesReceived > serverBytesReceivedBeforeReconnect &&
+                    clientChannel.Metrics.BytesReceived > clientBytesReceivedBeforeReconnect
+            )
             .WithTimeout(ReconnectTests.Timeout)
         streamCancellationSource.Cancel()
         let clientPacketsReceived = await clientStreamTask

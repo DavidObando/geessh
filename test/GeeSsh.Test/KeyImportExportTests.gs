@@ -69,14 +69,7 @@ open class KeyImportExportTests {
     @InlineData("rsa2048", KeyFormat(5), "password")
     @InlineData("ecdsa384", KeyFormat(5), "password")
     func ImportPrivateKey(algorithm string, keyFormat KeyFormat, passphrase string? = nil) {
-        let suffix = keyFormat.ToString().ToLowerInvariant() +
-            (
-            if passphrase != nil {
-                "-pw"
-            } else {
-                string.Empty
-            }
-        )
+        let suffix = keyFormat.ToString().ToLowerInvariant() + (if passphrase != nil { "-pw" } else { string.Empty })
         let keyPair = KeyPair.ImportKeyFile(TestFile("testkey-private-$algorithm-$suffix"), passphrase)
         Assert.NotNull(keyPair)
         Assert.True(keyPair.HasPrivateKey)
@@ -144,7 +137,7 @@ open class KeyImportExportTests {
         let suffix = keyFormat.ToString().ToLowerInvariant()
         let publicKey = KeyPair.ImportKeyFile(TestFile("testkey-public-$algorithm-ssh"))
         Assert.Throws[NotSupportedException](
-            func () object {
+            func() object {
                 return KeyPair.ExportPublicKey(publicKey, keyFormat)
             }
         )
@@ -175,25 +168,14 @@ open class KeyImportExportTests {
     @InlineData("ecdsa384", KeyFormat(5), "password")
     func ExportPrivateKey(algorithm string, keyFormat KeyFormat, passphrase string? = nil) {
         ProvideMockRandomBytes(keyFormat, passphrase != nil)
-        let suffix = keyFormat.ToString().ToLowerInvariant() +
-            (
-            if passphrase != nil {
-                "-pw"
-            } else {
-                string.Empty
-            }
-        )
-        let formatSuffix = if algorithm.StartsWith("rsa") {
-            "pkcs1"
-        } else {
-            "sec1"
-        }
+        let suffix = keyFormat.ToString().ToLowerInvariant() + (if passphrase != nil { "-pw" } else { string.Empty })
+        let formatSuffix = if algorithm.StartsWith("rsa") { "pkcs1" } else { "sec1" }
         let keyPair = KeyPair.ImportKeyFile(TestFile("testkey-private-$algorithm-$formatSuffix"))
         keyPair.Comment = "comment" // PKCS#1/SEC1 format does not persist the comment.
         if passphrase != nil && keyFormat != KeyFormat.Pkcs8 && keyFormat != KeyFormat.OpenSsh {
             // Export with passphrase is not supported due to weak encryption.
             Assert.Throws[NotSupportedException](
-                func () object {
+                func() object {
                     return KeyPair.ExportPrivateKey(keyPair, passphrase, keyFormat)
                 }
             )
@@ -234,20 +216,12 @@ open class KeyImportExportTests {
     @InlineData("rsa2048", KeyFormat(5), "password")
     @InlineData("ecdsa384", KeyFormat(5), "password")
     func ExportImportPrivateKeyBytes(algorithm string, keyFormat KeyFormat, passphrase string? = nil) {
-        let formatSuffix = if algorithm.StartsWith("rsa") {
-            "pkcs1"
-        } else {
-            "sec1"
-        }
+        let formatSuffix = if algorithm.StartsWith("rsa") { "pkcs1" } else { "sec1" }
         let privateKey = KeyPair.ImportKeyFile(TestFile("testkey-private-$algorithm-$formatSuffix"))
         ProvideMockRandomBytes(keyFormat, passphrase != nil)
         let privateKeyBytes = KeyPair.ExportPrivateKeyBytes(privateKey, passphrase, keyFormat, KeyEncoding.Binary)
         let privateKey2 = KeyPair.ImportKeyBytes(privateKeyBytes, passphrase, keyFormat)
-        let exportFormat = if algorithm.StartsWith("rsa") {
-            KeyFormat.Pkcs1
-        } else {
-            KeyFormat.Sec1
-        }
+        let exportFormat = if algorithm.StartsWith("rsa") { KeyFormat.Pkcs1 } else { KeyFormat.Sec1 }
         let exportedPrivateKey = KeyPair.ExportPrivateKey(privateKey2, passphrase: nil, exportFormat)
         let expected = File.ReadAllText(TestFile("testkey-private-$algorithm-$formatSuffix"))
         Assert.Equal(expected, exportedPrivateKey)

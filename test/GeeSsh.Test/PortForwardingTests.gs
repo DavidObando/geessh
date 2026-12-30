@@ -21,7 +21,7 @@ open class PortForwardingTests : IDisposable {
     private let sessionPair SessionPair
 
     private let testPorts Lazy[(int32, int32)] = Lazy[(int32, int32)](
-        func ()(int32, int32) {
+        func()(int32, int32) {
             let port1 = PortForwardingTests.GetAvailableTestPort(0)
             let port2 = PortForwardingTests.GetAvailableTestPort(port1)
             return (port1, port2)
@@ -78,11 +78,7 @@ open class PortForwardingTests : IDisposable {
             .ForwardFromRemotePortAsync(IPAddress.Loopback, TestPort1)
         Assert.Equal("tcpip-forward", requestMessage!!.RequestType)
         Assert.IsType(
-            if isRegistered {
-                typeof(PortForwardRequestMessage)
-            } else {
-                typeof(SessionRequestMessage)
-            },
+            if isRegistered { typeof(PortForwardRequestMessage) } else { typeof(SessionRequestMessage) },
             requestMessage
         )
         if isRegistered {
@@ -349,28 +345,16 @@ open class PortForwardingTests : IDisposable {
             let localClient = await acceptTask.WithTimeout(PortForwardingTests.Timeout)
             let localStream = localClient.GetStream()
             Assert.NotNull(forwardingChannel)
-            (
-                if remoteClose {
-                    remoteStream
-                } else {
-                    localStream
-                }
-            )
-                .Close()
+            (if remoteClose { remoteStream } else { localStream }).Close()
             let readBuffer = [1]uint8
-            let count = await (
-                if remoteClose {
-                    localStream
-                } else {
-                    remoteStream
-                }
-            )
-                .ReadAsync(readBuffer, 0, readBuffer.Length).WithTimeout(PortForwardingTests.Timeout)
+            let count = await (if remoteClose { localStream } else { remoteStream })
+                .ReadAsync(readBuffer, 0, readBuffer.Length)
+                .WithTimeout(PortForwardingTests.Timeout)
             Assert.Equal(0, count)
             // The channel will be closed asynchronously.
-            await TestTaskExtensions.WaitUntil(() -> forwardingChannel!!.IsClosed).WithTimeout(
-                PortForwardingTests.Timeout
-            )
+            await TestTaskExtensions
+                .WaitUntil(() -> forwardingChannel!!.IsClosed)
+                .WithTimeout(PortForwardingTests.Timeout)
         } finally {
             localServer.Stop()
         }
@@ -408,26 +392,18 @@ open class PortForwardingTests : IDisposable {
             let remoteStream = remoteClient.GetStream()
             let localClient = await acceptTask.WithTimeout(PortForwardingTests.Timeout)
             let localStream = localClient.GetStream()
-            await TestTaskExtensions.WaitUntil(
-                () -> {
-                    return clientForwardingChannel != nil && serverForwardingChannel != nil
-                }
-            )
+            await TestTaskExtensions
+                .WaitUntil(
+                    () -> {
+                        return clientForwardingChannel != nil && serverForwardingChannel != nil
+                    }
+                )
                 .WithTimeout(PortForwardingTests.Timeout)
-            await (
-                if remoteError {
-                    serverForwardingChannel
-                } else {
-                    clientForwardingChannel
-                }
-            )!!.CloseAsync("SIGABRT", "Test error.")
-            await AssertSocketStreamClosedAsync(
-                if remoteError {
-                    localStream
-                } else {
-                    remoteStream
-                }
+            await (if remoteError { serverForwardingChannel } else { clientForwardingChannel })!!.CloseAsync(
+                "SIGABRT",
+                "Test error."
             )
+            await AssertSocketStreamClosedAsync(if remoteError { localStream } else { remoteStream })
         } finally {
             localServer.Stop()
         }
@@ -482,18 +458,19 @@ open class PortForwardingTests : IDisposable {
         Assert.NotNull(forwarder)
         forwarder!!.Dispose()
         // Wait until a connection failure indicates forwarding was successfully cancelled.
-        await TestTaskExtensions.WaitUntil(
-            async () -> {
-                let remoteClient = TcpClient()
-                try {
-                    await remoteClient.ConnectAsync(IPAddress.Loopback, TestPort1)
-                } catch (SocketException) {
-                    return true
+        await TestTaskExtensions
+            .WaitUntil(
+                async () -> {
+                    let remoteClient = TcpClient()
+                    try {
+                        await remoteClient.ConnectAsync(IPAddress.Loopback, TestPort1)
+                    } catch (SocketException) {
+                        return true
+                    }
+                    remoteClient.Close()
+                    return false
                 }
-                remoteClient.Close()
-                return false
-            }
-        )
+            )
             .WithTimeout(PortForwardingTests.Timeout)
         // Forward the same port again after the previous forwarding was cancelled.
         let forwarder2 RemotePortForwarder? = await this
@@ -539,10 +516,10 @@ open class PortForwardingTests : IDisposable {
             let localStream = localClient.GetStream()
             await TestTaskExtensions
                 .WaitUntil(
-                () -> {
-                    return clientForwardingChannel != nil && serverForwardingChannel != nil
-                }
-            )
+                    () -> {
+                        return clientForwardingChannel != nil && serverForwardingChannel != nil
+                    }
+                )
                 .WithTimeout(PortForwardingTests.Timeout)
             (
                 if remoteEnd {
@@ -552,17 +529,11 @@ open class PortForwardingTests : IDisposable {
                 }
             )
                 .Dispose()
-            await AssertSocketStreamClosedAsync(
-                if remoteEnd {
-                    localStream
-                } else {
-                    remoteStream
-                }
-            )
+            await AssertSocketStreamClosedAsync(if remoteEnd { localStream } else { remoteStream })
             // The channel will be closed asynchronously.
-            await TestTaskExtensions.WaitUntil(() -> clientForwardingChannel!!.IsClosed).WithTimeout(
-                PortForwardingTests.Timeout
-            )
+            await TestTaskExtensions
+                .WaitUntil(() -> clientForwardingChannel!!.IsClosed)
+                .WithTimeout(PortForwardingTests.Timeout)
         } finally {
             localServer.Stop()
         }
@@ -578,7 +549,8 @@ open class PortForwardingTests : IDisposable {
         clientSession.Request += (_ object?, e SshRequestEventArgs[SessionRequestMessage]) -> {
             e.IsAuthorized = true
         }
-        clientSession.ActivateService[PortForwardingService]()
+        clientSession
+            .ActivateService[PortForwardingService]()
             .AcceptLocalConnectionsForForwardedPorts = acceptLocalConnections
         let forwarder1Task = serverSession.ForwardFromRemotePortAsync(IPAddress.Loopback, TestPort1)
         let forwarder2Task = serverSession.ForwardFromRemotePortAsync(IPAddress.Loopback, TestPort1)
@@ -587,20 +559,7 @@ open class PortForwardingTests : IDisposable {
         // Only one forwarder should have been returned.
         Assert.Equal(
             1,
-            (
-                if await forwarder1Task != nil {
-                    1
-                } else {
-                    0
-                }
-            ) +
-                (
-                if await forwarder2Task != nil {
-                    1
-                } else {
-                    0
-                }
-            )
+            (if await forwarder1Task != nil { 1 } else { 0 }) + (if await forwarder2Task != nil { 1 } else { 0 })
         )
     }
 
@@ -757,28 +716,16 @@ open class PortForwardingTests : IDisposable {
             let remoteClient = await acceptTask.WithTimeout(PortForwardingTests.Timeout)
             let remoteStream = remoteClient.GetStream()
             Assert.NotNull(forwardingChannel)
-            (
-                if remoteClose {
-                    remoteStream
-                } else {
-                    localStream
-                }
-            )
-                .Close()
+            (if remoteClose { remoteStream } else { localStream }).Close()
             let readBuffer = [1]uint8
-            let count = await (
-                if remoteClose {
-                    localStream
-                } else {
-                    remoteStream
-                }
-            )
-                .ReadAsync(readBuffer, 0, readBuffer.Length).WithTimeout(PortForwardingTests.Timeout)
+            let count = await (if remoteClose { localStream } else { remoteStream })
+                .ReadAsync(readBuffer, 0, readBuffer.Length)
+                .WithTimeout(PortForwardingTests.Timeout)
             Assert.Equal(0, count)
             // The channel will be closed asynchronously.
-            await TestTaskExtensions.WaitUntil(() -> forwardingChannel!!.IsClosed).WithTimeout(
-                PortForwardingTests.Timeout
-            )
+            await TestTaskExtensions
+                .WaitUntil(() -> forwardingChannel!!.IsClosed)
+                .WithTimeout(PortForwardingTests.Timeout)
         } finally {
             remoteServer.Stop()
         }
@@ -816,26 +763,18 @@ open class PortForwardingTests : IDisposable {
             let localStream = localClient.GetStream()
             let remoteClient = await acceptTask.WithTimeout(PortForwardingTests.Timeout)
             let remoteStream = remoteClient.GetStream()
-            await TestTaskExtensions.WaitUntil(
-                () -> {
-                    return clientForwardingChannel != nil && serverForwardingChannel != nil
-                }
-            )
+            await TestTaskExtensions
+                .WaitUntil(
+                    () -> {
+                        return clientForwardingChannel != nil && serverForwardingChannel != nil
+                    }
+                )
                 .WithTimeout(PortForwardingTests.Timeout)
-            await (
-                if remoteError {
-                    serverForwardingChannel
-                } else {
-                    clientForwardingChannel
-                }
-            )!!.CloseAsync("SIGABRT", "Test error.")
-            await AssertSocketStreamClosedAsync(
-                if remoteError {
-                    localStream
-                } else {
-                    remoteStream
-                }
+            await (if remoteError { serverForwardingChannel } else { clientForwardingChannel })!!.CloseAsync(
+                "SIGABRT",
+                "Test error."
             )
+            await AssertSocketStreamClosedAsync(if remoteError { localStream } else { remoteStream })
         } finally {
             remoteServer.Stop()
         }
@@ -851,18 +790,19 @@ open class PortForwardingTests : IDisposable {
         Assert.NotNull(forwarder)
         forwarder.Dispose()
         // Wait until a connection failure indicates forwarding was successfully cancelled.
-        await TestTaskExtensions.WaitUntil(
-            async () -> {
-                let localClient = TcpClient()
-                try {
-                    await localClient.ConnectAsync(IPAddress.Loopback, TestPort1)
-                } catch (SocketException) {
-                    return true
+        await TestTaskExtensions
+            .WaitUntil(
+                async () -> {
+                    let localClient = TcpClient()
+                    try {
+                        await localClient.ConnectAsync(IPAddress.Loopback, TestPort1)
+                    } catch (SocketException) {
+                        return true
+                    }
+                    localClient.Close()
+                    return false
                 }
-                localClient.Close()
-                return false
-            }
-        )
+            )
             .WithTimeout(PortForwardingTests.Timeout)
         // Forward the same port again after the previous forwarding was cancelled.
         let forwarder2 = await this
@@ -910,17 +850,11 @@ open class PortForwardingTests : IDisposable {
                 }
             )
                 .Dispose()
-            await AssertSocketStreamClosedAsync(
-                if remoteEnd {
-                    localStream
-                } else {
-                    remoteStream
-                }
-            )
+            await AssertSocketStreamClosedAsync(if remoteEnd { localStream } else { remoteStream })
             // The channel will be closed asynchronously.
-            await TestTaskExtensions.WaitUntil(() -> forwardingChannel!!.IsClosed).WithTimeout(
-                PortForwardingTests.Timeout
-            )
+            await TestTaskExtensions
+                .WaitUntil(() -> forwardingChannel!!.IsClosed)
+                .WithTimeout(PortForwardingTests.Timeout)
         } finally {
             remoteServer.Stop()
         }
@@ -941,14 +875,14 @@ open class PortForwardingTests : IDisposable {
             await remoteStream.WriteAsync(writeBuffer, 0, writeBuffer.Length)
             await localStream.WriteAsync(writeBuffer, 0, writeBuffer.Length)
             let readBuffer = [10]uint8
-            var count = await localStream.ReadAsync(readBuffer, 0, readBuffer.Length).WithTimeout(
-                PortForwardingTests.Timeout
-            )
+            var count = await localStream
+                .ReadAsync(readBuffer, 0, readBuffer.Length)
+                .WithTimeout(PortForwardingTests.Timeout)
             Assert.Equal(writeBuffer.Length, count)
             Assert.True(writeBuffer.SequenceEqual(readBuffer.Take(count)))
-            count = await remoteStream.ReadAsync(readBuffer, 0, readBuffer.Length).WithTimeout(
-                PortForwardingTests.Timeout
-            )
+            count = await remoteStream
+                .ReadAsync(readBuffer, 0, readBuffer.Length)
+                .WithTimeout(PortForwardingTests.Timeout)
             Assert.Equal(writeBuffer.Length, count)
             Assert.True(writeBuffer.SequenceEqual(readBuffer.Take(count)))
         } finally {
@@ -1025,14 +959,7 @@ open class PortForwardingTests : IDisposable {
         let streamer RemotePortStreamer? = await this
             .sessionPair
             .ClientSession
-            .StreamFromRemotePortAsync(
-            IPAddress.Loopback,
-            if autoChoose {
-                0
-            } else {
-                TestPort1
-            }
-        )
+            .StreamFromRemotePortAsync(IPAddress.Loopback, if autoChoose { 0 } else { TestPort1 })
         Assert.NotNull(streamer)
         if !autoChoose {
             Assert.Equal(TestPort1, streamer!!.RemotePort)
@@ -1042,23 +969,16 @@ open class PortForwardingTests : IDisposable {
             openCompletion.SetResult(stream)
         }
         let remoteClient = TcpClient()
-        await remoteClient.ConnectAsync(
-            IPAddress.Loopback,
-            if autoChoose {
-                streamer!!.RemotePort
-            } else {
-                TestPort1
-            }
-        )
+        await remoteClient.ConnectAsync(IPAddress.Loopback, if autoChoose { streamer!!.RemotePort } else { TestPort1 })
         let remoteStream = remoteClient.GetStream()
         let localStream = await openCompletion.Task.WithTimeout(PortForwardingTests.Timeout)
         let writeBuffer = []uint8{1, 2, 3}
         await remoteStream.WriteAsync(writeBuffer, 0, writeBuffer.Length)
         await localStream.WriteAsync(writeBuffer, 0, writeBuffer.Length)
         let readBuffer = [10]uint8
-        var count = await localStream.ReadAsync(readBuffer, 0, readBuffer.Length).WithTimeout(
-            PortForwardingTests.Timeout
-        )
+        var count = await localStream
+            .ReadAsync(readBuffer, 0, readBuffer.Length)
+            .WithTimeout(PortForwardingTests.Timeout)
         Assert.Equal(writeBuffer.Length, count)
         Assert.True(writeBuffer.SequenceEqual(readBuffer.Take(count)))
         count = await remoteStream.ReadAsync(readBuffer, 0, readBuffer.Length).WithTimeout(PortForwardingTests.Timeout)
@@ -1326,9 +1246,9 @@ open class PortForwardingTests : IDisposable {
             .ForwardFromRemotePortAsync(IPAddress.Loopback, TestPort1)
             .WithTimeout(PortForwardingTests.Timeout)
         // The server adds the port (and raises its event) only after sending the response.
-        await TestTaskExtensions.WaitUntil(() -> serverRemotePortAddedEvent != nil).WithTimeout(
-            PortForwardingTests.Timeout
-        )
+        await TestTaskExtensions
+            .WaitUntil(() -> serverRemotePortAddedEvent != nil)
+            .WithTimeout(PortForwardingTests.Timeout)
         Assert.Single(clientPfs.LocalForwardedPorts)
         Assert.Empty(clientPfs.RemoteForwardedPorts)
         Assert.Empty(serverPfs.LocalForwardedPorts)
@@ -1398,12 +1318,12 @@ open class PortForwardingTests : IDisposable {
         } finally {
             localServer.Stop()
         }
-        await TestTaskExtensions.WaitUntil(() -> serverRemoteChannelRemovedEvent != nil).WithTimeout(
-            PortForwardingTests.Timeout
-        )
-        await TestTaskExtensions.WaitUntil(() -> clientLocalChannelRemovedEvent != nil).WithTimeout(
-            PortForwardingTests.Timeout
-        )
+        await TestTaskExtensions
+            .WaitUntil(() -> serverRemoteChannelRemovedEvent != nil)
+            .WithTimeout(PortForwardingTests.Timeout)
+        await TestTaskExtensions
+            .WaitUntil(() -> clientLocalChannelRemovedEvent != nil)
+            .WithTimeout(PortForwardingTests.Timeout)
         let clientLocalForwardedPort2 = clientPfs.LocalForwardedPorts.Single()
         Assert.Empty(clientPfs.LocalForwardedPorts.GetChannels(clientLocalForwardedPort2))
         let serverRemoteForwardedPort2 = serverPfs.RemoteForwardedPorts.Single()
@@ -1418,12 +1338,12 @@ open class PortForwardingTests : IDisposable {
         Assert.Equal(TestPort1, serverRemoteChannelRemovedEvent!!.Port.RemotePort)
         Assert.NotNull(serverRemoteChannelRemovedEvent!!.Channel)
         forwarder!!.Dispose()
-        await TestTaskExtensions.WaitUntil(() -> clientLocalPortRemovedEvent != nil).WithTimeout(
-            PortForwardingTests.Timeout
-        )
-        await TestTaskExtensions.WaitUntil(() -> serverRemotePortRemovedEvent != nil).WithTimeout(
-            PortForwardingTests.Timeout
-        )
+        await TestTaskExtensions
+            .WaitUntil(() -> clientLocalPortRemovedEvent != nil)
+            .WithTimeout(PortForwardingTests.Timeout)
+        await TestTaskExtensions
+            .WaitUntil(() -> serverRemotePortRemovedEvent != nil)
+            .WithTimeout(PortForwardingTests.Timeout)
         Assert.Empty(clientPfs.LocalForwardedPorts)
         Assert.Empty(clientPfs.RemoteForwardedPorts)
         Assert.Empty(serverPfs.LocalForwardedPorts)
@@ -1536,18 +1456,19 @@ open class PortForwardingTests : IDisposable {
         Assert.NotNull(forwarder1)
         forwarder1!!.Dispose()
         // Wait until a connection failure indicates forwarding was successfully cancelled.
-        await TestTaskExtensions.WaitUntil(
-            async () -> {
-                let remoteClient = TcpClient()
-                try {
-                    await remoteClient.ConnectAsync(IPAddress.Loopback, TestPort1)
-                } catch (SocketException) {
-                    return true
+        await TestTaskExtensions
+            .WaitUntil(
+                async () -> {
+                    let remoteClient = TcpClient()
+                    try {
+                        await remoteClient.ConnectAsync(IPAddress.Loopback, TestPort1)
+                    } catch (SocketException) {
+                        return true
+                    }
+                    remoteClient.Close()
+                    return false
                 }
-                remoteClient.Close()
-                return false
-            }
-        )
+            )
             .WithTimeout(PortForwardingTests.Timeout)
         let forwarder2 RemotePortForwarder? = await this
             .sessionPair
@@ -1603,11 +1524,8 @@ open class PortForwardingTests : IDisposable {
             let readBuffer = [count + 10]uint8
             var totalReadCount = 0
             while totalReadCount < count {
-                let readCount = await readStream.ReadAsync(
-                    readBuffer,
-                    totalReadCount,
-                    readBuffer.Length - totalReadCount
-                )
+                let readCount = await readStream
+                    .ReadAsync(readBuffer, totalReadCount, readBuffer.Length - totalReadCount)
                     .WithTimeout(PortForwardingTests.Timeout)
                 if readCount == 0 {
                     break
@@ -1623,9 +1541,9 @@ open class PortForwardingTests : IDisposable {
             let readBuffer = [1]uint8
             let ioex = await Assert.ThrowsAnyAsync[IOException](
                 async () -> {
-                    let result = await stream.ReadAsync(readBuffer, 0, readBuffer.Length).WithTimeout(
-                        PortForwardingTests.Timeout
-                    )
+                    let result = await stream
+                        .ReadAsync(readBuffer, 0, readBuffer.Length)
+                        .WithTimeout(PortForwardingTests.Timeout)
                     Assert.Equal(0, result)
                     throw EndOfStreamException()
                 }

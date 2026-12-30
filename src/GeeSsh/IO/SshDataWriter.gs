@@ -17,13 +17,7 @@ struct SshDataWriter : IEquatable[SshDataWriter] {
     prop Position int32
 
     func Write(value bool) {
-        Write(
-            if value {
-                uint8(1)
-            } else {
-                uint8(0)
-            }
-        )
+        Write(if value { uint8(1) } else { uint8(0) })
     }
 
     func Write(value uint8) {
@@ -65,15 +59,8 @@ struct SshDataWriter : IEquatable[SshDataWriter] {
         WriteBinary(bytes)
     }
 
-    func Write(list[]?string, encoding Encoding) {
-        Write(
-            if list != nil {
-                string.Join(",", list)
-            } else {
-                string.Empty
-            },
-            encoding
-        )
+    func Write(list []?string, encoding Encoding) {
+        Write(if list != nil { string.Join(",", list) } else { string.Empty }, encoding)
     }
 
     func Write(value BigInt, lengthInBits bool = false) {

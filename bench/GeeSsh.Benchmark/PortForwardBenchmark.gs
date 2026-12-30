@@ -25,11 +25,7 @@ internal open class PortForwardBenchmark : Benchmark {
         "Port forward to $hostAddress ($listenAddress)",
         "e2e-portforward",
         Dictionary[string, string]{
-            "address": if listenAddress.AddressFamily == AddressFamily.InterNetworkV6 {
-                "ipv6"
-            } else {
-                "ipv4"
-            },
+            "address": if listenAddress.AddressFamily == AddressFamily.InterNetworkV6 { "ipv6" } else { "ipv4" },
             "host": hostAddress
         }
     ) {
@@ -81,8 +77,8 @@ internal open class PortForwardBenchmark : Benchmark {
             .GetService[PortForwardingService]()
             .RemoteForwardedPorts
             .PortChannelAdded += (sender object?, e ForwardedPortChannelEventArgs) -> channelOpenedCompletion.SetResult(
-            e
-        )
+                e
+            )
         let connectClient = TcpClient()
         let connectStartMark = stopwatch.Elapsed.TotalMilliseconds
         let clientConnectTask = connectClient.ConnectAsync(IPAddress.Loopback, clientPort)

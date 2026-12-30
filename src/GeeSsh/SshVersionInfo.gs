@@ -67,11 +67,7 @@ open class SshVersionInfo {
             let spaceIndex = nameAndVersion.IndexOf(' ')
             let lastUnderscoreBeforeSpace = nameAndVersion.LastIndexOf(
                 '_',
-                if spaceIndex >= 0 {
-                    spaceIndex
-                } else {
-                    nameAndVersion.Length - 1
-                }
+                if spaceIndex >= 0 { spaceIndex } else { nameAndVersion.Length - 1 }
             )
             if lastUnderscoreBeforeSpace >= 0 {
                 name = nameAndVersion.Substring(0, lastUnderscoreBeforeSpace).Replace('_', ' ')

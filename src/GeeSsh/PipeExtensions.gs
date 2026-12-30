@@ -16,10 +16,8 @@ shared class PipeExtensions {
         toSession SshSession,
         cancellation CancellationToken
     ) SshMessage {
-        let response = await toSession.RequestAsync[SessionRequestSuccessMessage, SessionRequestFailureMessage](
-            e.Request,
-            cancellation
-        )
+        let response = await toSession
+            .RequestAsync[SessionRequestSuccessMessage, SessionRequestFailureMessage](e.Request, cancellation)
             .ConfigureAwait(false)
         return cast[SshMessage?](response.Success) ?? response.Failure!!
     }

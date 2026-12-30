@@ -94,7 +94,8 @@ async func (session SshSession) ForwardFromRemotePortAsync(
     cancellation CancellationToken = default(CancellationToken)
 ) RemotePortForwarder? {
     let pfs = SshSessionExtensions.GetPortForwardingService(session)
-    return await pfs.ForwardFromRemotePortAsync(remoteIPAddress, remotePort, localHost, localPort, cancellation)
+    return await pfs
+        .ForwardFromRemotePortAsync(remoteIPAddress, remotePort, localHost, localPort, cancellation)
         .ConfigureAwait(false)
 }
 
@@ -163,7 +164,8 @@ async func (session SshSession) ForwardToRemotePortAsync(
     cancellation CancellationToken = default(CancellationToken)
 ) LocalPortForwarder {
     let pfs = SshSessionExtensions.GetPortForwardingService(session)
-    return await pfs.ForwardToRemotePortAsync(localIPAddress, localPort, remoteHost, remotePort, cancellation)
+    return await pfs
+        .ForwardToRemotePortAsync(localIPAddress, localPort, remoteHost, remotePort, cancellation)
         .ConfigureAwait(false)
 }
 

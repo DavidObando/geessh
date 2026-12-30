@@ -79,21 +79,18 @@ open class SshServer : IDisposable {
         var localPort = localPort
         var localAddress = localAddress
         localAddress ??= IPAddress.Any
-        let portPrefix = if localAddress.Equals(IPAddress.Any) {
-            "port "
-        } else {
-            localAddress.ToString() + ":"
-        }
+        let portPrefix = if localAddress.Equals(IPAddress.Any) { "port " } else { localAddress.ToString() + ":" }
         var listener TcpListener
         try {
-            listener = await TcpListenerFactory.CreateTcpListenerAsync(
-                remotePort: nil,
-                localAddress,
-                localPort,
-                canChangeLocalPort: false,
-                this.trace,
-                CancellationToken.None
-            )
+            listener = await TcpListenerFactory
+                .CreateTcpListenerAsync(
+                    remotePort: nil,
+                    localAddress,
+                    localPort,
+                    canChangeLocalPort: false,
+                    this.trace,
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false)
         } catch (sockex SocketException) {
             this.trace.TraceEvent(
@@ -197,7 +194,6 @@ open class SshServer : IDisposable {
                 this.disposeCancellationSource.Cancel()
             } catch (ObjectDisposedException) {
                 // The cancellation source was already disposed.
-
             }
             this.disposeCancellationSource.Dispose()
             for serverSession in this.sessions.ToArray() {

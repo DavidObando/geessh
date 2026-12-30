@@ -46,7 +46,7 @@ open class KeyPairWrappingTests {
     @Fact
     func RsaKeyPair_WrapExistingInstance_NullThrows() {
         Assert.Throws[ArgumentNullException](
-            func () object {
+            func() object {
                 let algorithm RSA? = nil
                 return Rsa.KeyPair(algorithm)
             }
@@ -117,7 +117,7 @@ open class KeyPairWrappingTests {
     @Fact
     func ECDsaKeyPair_WrapExistingInstance_NullThrows() {
         Assert.Throws[ArgumentNullException](
-            func () object {
+            func() object {
                 let algorithm CryptographyECDsa? = nil
                 return GeeSsh.Algorithms.ECDsa.KeyPair(algorithm)
             }

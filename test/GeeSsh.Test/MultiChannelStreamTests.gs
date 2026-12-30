@@ -56,7 +56,7 @@ open class MultiChannelStreamTests {
         let server = MultiChannelStream(this.serverStream)
         using let client = MultiChannelStream(this.clientStream)
         var closedEventFired = false
-        let Server_Closed = func (sender object, e SshSessionClosedEventArgs) {
+        let Server_Closed = func(sender object, e SshSessionClosedEventArgs) {
             Assert.Equal(server, sender)
             Assert.Equal(SshDisconnectReason.None, e.Reason)
             Assert.Equal(typeof(SshSession).Name + " disposed.", e.Message)
@@ -110,7 +110,7 @@ open class MultiChannelStreamTests {
         let client = MultiChannelStream(this.clientStream)
         var serverChannelTask Task[SshStream]? = nil
         var serverChannelOpeningEventFired = false
-        let Server_ChannelOpening = func (sender object, e SshChannelOpeningEventArgs) {
+        let Server_ChannelOpening = func(sender object, e SshChannelOpeningEventArgs) {
             serverChannelOpeningEventFired = true
             Assert.Equal(server, sender)
             Assert.True(e.IsRemoteRequest)
@@ -118,7 +118,7 @@ open class MultiChannelStreamTests {
             serverChannelTask = server.AcceptStreamAsync(ChannelType)
         }
         var clientChannelOpeningEventFired = false
-        let Client_ChannelOpening = func (sender object, e SshChannelOpeningEventArgs) {
+        let Client_ChannelOpening = func(sender object, e SshChannelOpeningEventArgs) {
             clientChannelOpeningEventFired = true
             Assert.Equal(client, sender)
             Assert.False(e.IsRemoteRequest)
@@ -147,13 +147,11 @@ open class MultiChannelStreamTests {
             // For the server it would look like connection ended prematurely.
             // This is specific to duplex streams used in testing.
             // Other streams may behave differently.
-
         }
         try {
             await serverTask.WithTimeout(MultiChannelStreamTests.Timeout)
         } catch (SshConnectionException) {
             // See above.
-
         }
     }
 
@@ -218,33 +216,33 @@ open class MultiChannelStreamTests {
         let tasks = Enumerable
             .Range(0, ParallelTasksCount)
             .Select(
-            (i int32) -> Task.Run(
-                async () -> {
-                    var channel Stream
-                    let result = [100]uint8
-                    if i % 2 == 0 {
-                        channel = await server.AcceptStreamAsync()
-                        // Write then read from client
-                        for var j = 0; j < 10; j++ {
-                            await channel.WriteAsync(payload, 0, payload.Length)
-                            let resultCount = await channel.ReadAsync(result, 0, result.Length)
-                            Assert.Equal(payload.Length, resultCount)
-                            Assert.Equal(payloadString, Encoding.UTF8.GetString(result, 0, resultCount))
+                (i int32) -> Task.Run(
+                    async () -> {
+                        var channel Stream
+                        let result = [100]uint8
+                        if i % 2 == 0 {
+                            channel = await server.AcceptStreamAsync()
+                            // Write then read from client
+                            for var j = 0; j < 10; j++ {
+                                await channel.WriteAsync(payload, 0, payload.Length)
+                                let resultCount = await channel.ReadAsync(result, 0, result.Length)
+                                Assert.Equal(payload.Length, resultCount)
+                                Assert.Equal(payloadString, Encoding.UTF8.GetString(result, 0, resultCount))
+                            }
+                        } else {
+                            channel = await client.OpenStreamAsync()
+                            // Read then write from server
+                            for var j = 0; j < 10; j++ {
+                                let resultCount = await channel.ReadAsync(result, 0, result.Length)
+                                Assert.Equal(payload.Length, resultCount)
+                                Assert.Equal(payloadString, Encoding.UTF8.GetString(result, 0, resultCount))
+                                await channel.WriteAsync(payload, 0, payload.Length)
+                            }
                         }
-                    } else {
-                        channel = await client.OpenStreamAsync()
-                        // Read then write from server
-                        for var j = 0; j < 10; j++ {
-                            let resultCount = await channel.ReadAsync(result, 0, result.Length)
-                            Assert.Equal(payload.Length, resultCount)
-                            Assert.Equal(payloadString, Encoding.UTF8.GetString(result, 0, resultCount))
-                            await channel.WriteAsync(payload, 0, payload.Length)
-                        }
+                        return channel
                     }
-                    return channel
-                }
+                )
             )
-        )
             .ToArray()
         await Task.WhenAll(tasks).WithTimeout(LongTimeout)
         for t in tasks {
@@ -253,11 +251,7 @@ open class MultiChannelStreamTests {
     }
 
     shared {
-        private let Timeout TimeSpan = if Debugger.IsAttached {
-            TimeSpan.FromDays(1)
-        } else {
-            TimeSpan.FromSeconds(20)
-        }
+        private let Timeout TimeSpan = if Debugger.IsAttached { TimeSpan.FromDays(1) } else { TimeSpan.FromSeconds(20) }
         private let LongTimeout TimeSpan = if Debugger.IsAttached {
             TimeSpan.FromDays(1)
         } else {

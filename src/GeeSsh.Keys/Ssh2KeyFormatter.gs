@@ -315,7 +315,7 @@ open class Ssh2KeyFormatter : IKeyFormatter {
             }
         }
 
-        private func DeriveSsh2DecryptionKey(passphraseBytes[]uint8, keyLength int32)[]uint8 {
+        private func DeriveSsh2DecryptionKey(passphraseBytes []uint8, keyLength int32) []uint8 {
             // Justification: MD5 is used only for decrypting (importing) keys, not encrypting.
             using let hash HashAlgorithm = MD5.Create()
             var key = Array.Empty[uint8]()

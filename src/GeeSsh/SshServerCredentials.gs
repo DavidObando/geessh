@@ -28,7 +28,7 @@ open class SshServerCredentials {
 
     prop PrivateKeyProvider PrivateKeyProvider?
 
-    func operator implicit(publicKeys[]IKeyPair) SshServerCredentials {
+    func operator implicit(publicKeys []IKeyPair) SshServerCredentials {
         return SshServerCredentials(publicKeys)
     }
 }

@@ -61,7 +61,7 @@ internal open class MockNetworkStream : Stream {
         throw NotImplementedException("Synchronous APIs are not implemented.")
     }
 
-    open override func Read(buffer[]uint8, offset int32, count int32) int32 {
+    open override func Read(buffer []uint8, offset int32, count int32) int32 {
         throw NotImplementedException("Synchronous APIs are not implemented.")
     }
 
@@ -73,7 +73,7 @@ internal open class MockNetworkStream : Stream {
         throw NotSupportedException()
     }
 
-    open override func Write(buffer[]uint8, offset int32, count int32) {
+    open override func Write(buffer []uint8, offset int32, count int32) {
         throw NotImplementedException("Synchronous APIs are not implemented.")
     }
 
@@ -88,15 +88,11 @@ internal open class MockNetworkStream : Stream {
     }
 
     private func DelayForMockLatency() Task {
-        return if MockLatency > 0 {
-            Task.Delay(MockLatency / 2)
-        } else {
-            Task.CompletedTask
-        }
+        return if MockLatency > 0 { Task.Delay(MockLatency / 2) } else { Task.CompletedTask }
     }
 
     open override async func ReadAsync(
-        buffer[]uint8,
+        buffer []uint8,
         offset int32,
         count int32,
         cancellationToken CancellationToken
@@ -105,7 +101,7 @@ internal open class MockNetworkStream : Stream {
         if IsClosed {
             await disposedTask
         }
-        let ReadWithLatency = async func () int32 {
+        let ReadWithLatency = async func() int32 {
             await DelayForMockLatency()
             // Retry the read when getting a zero-length result.
             // This accounts for a bug in the pipe stream pair used for unit-testing.
@@ -122,7 +118,12 @@ internal open class MockNetworkStream : Stream {
         return result
     }
 
-    open override async func WriteAsync(buffer[]uint8, offset int32, count int32, cancellationToken CancellationToken) {
+    open override async func WriteAsync(
+        buffer []uint8,
+        offset int32,
+        count int32,
+        cancellationToken CancellationToken
+    ) {
         let disposedTask = this.disposedCompletionSource.Task
         if IsClosed {
             await disposedTask
@@ -138,7 +139,7 @@ internal open class MockNetworkStream : Stream {
                 await disposedTask
             }
         }
-        let WriteWithLatency = async func () {
+        let WriteWithLatency = async func() {
             await DelayForMockLatency()
             await UnderlyingStream.WriteAsync(buffer, offset, count, cancellationToken)
             await DelayForMockLatency()

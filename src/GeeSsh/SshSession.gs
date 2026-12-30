@@ -106,7 +106,7 @@ open class SshSession : IDisposable {
         private set;
     }
 
-    prop SessionId[]?uint8 {
+    prop SessionId []?uint8 {
         get;
         internal set;
     }
@@ -261,10 +261,11 @@ open class SshSession : IDisposable {
                 } else {
                     errorMessage = "Could not parse remote SSH version: $remoteVersion"
                 }
-                await this.CloseAsync(
-                    SshDisconnectReason.ProtocolVersionNotSupported,
-                    SshConnectionException(errorMessage, SshDisconnectReason.ProtocolVersionNotSupported)
-                )
+                await this
+                    .CloseAsync(
+                        SshDisconnectReason.ProtocolVersionNotSupported,
+                        SshConnectionException(errorMessage, SshDisconnectReason.ProtocolVersionNotSupported)
+                    )
                     .ConfigureAwait(false)
             },
             this.disposeCancellationSource.Token
@@ -399,7 +400,7 @@ open class SshSession : IDisposable {
     internal func StartKeepAliveTimer(cancellation CancellationToken) {
         if Config.KeepAliveTimeoutInSeconds > 0 {
             keepAliveTimer = Timer(
-                async func (state object?) void {
+                async func(state object?) void {
                     try {
                         if this.CanAcceptRequests {
                             if !this.keepAliveResponseReceived {
@@ -483,7 +484,6 @@ open class SshSession : IDisposable {
                         )
                     } catch (ObjectDisposedException) {
                         // ignore if the timer is disposed
-
                     }
                     this.keepAliveResponseReceived = true
                 }
@@ -701,9 +701,9 @@ open class SshSession : IDisposable {
                 message.MessageType > uint8(4) &&
                 (message.MessageType < uint8(20) || message.MessageType > uint8(49)) &&
                 !(
-                Reconnecting &&
-                    (message is SessionReconnectRequestMessage || message is SessionReconnectResponseMessage)
-            ) {
+                    Reconnecting &&
+                        (message is SessionReconnectRequestMessage || message is SessionReconnectResponseMessage)
+                ) {
                 this.blockedMessages.Enqueue(message)
                 this.blockedMessagesSemaphore.TryRelease()
                 return
@@ -714,9 +714,8 @@ open class SshSession : IDisposable {
             this.blockedMessagesSemaphore.TryRelease()
             Trace.TraceEvent(TraceEventType.Error, SshTraceEventIds.SendMessageFailed, ex.ToString())
             await CloseAsync(ex.DisconnectReason, ex).ConfigureAwait(false)
-            if ex.DisconnectReason == SshDisconnectReason.ConnectionLost && protocol.Extensions?.ContainsKey(
-                SshProtocolExtensionNames.SessionReconnect
-            ) == true {
+            if ex.DisconnectReason == SshDisconnectReason.ConnectionLost &&
+                protocol.Extensions?.ContainsKey(SshProtocolExtensionNames.SessionReconnect) == true {
                 // Connection-lost exception when reconnect is enabled. Don't throw an exception;
                 // the message will remain in the reconnect message cache and will be re-sent
                 // upon reconnection.
@@ -878,17 +877,12 @@ open class SshSession : IDisposable {
         } else {
             // This is a reply indicating this side previously sent a message type
             // that is not implemented by the other side. It has already been traced.
-
         }
     }
 
     private func HandleMessageAsync(message DebugMessage, cancellation CancellationToken) Task {
         Trace.TraceEvent(
-            if message.AlwaysDisplay {
-                TraceEventType.Information
-            } else {
-                TraceEventType.Verbose
-            },
+            if message.AlwaysDisplay { TraceEventType.Information } else { TraceEventType.Verbose },
             SshTraceEventIds.DebugMessage,
             message.Message
         )
@@ -1093,7 +1087,8 @@ open class SshSession : IDisposable {
         }
         let connectionService = ActivateService[ConnectionService]()
         let completionSource = TaskCompletionSource[SshChannel](TaskCreationOptions.RunContinuationsAsynchronously)
-        let channelId = await connectionService.OpenChannelAsync(openMessage, completionSource, cancellation)
+        let channelId = await connectionService
+            .OpenChannelAsync(openMessage, completionSource, cancellation)
             .ConfigureAwait(false)
         return await completionSource.Task.ConfigureAwait(false)
     }
@@ -1107,7 +1102,8 @@ open class SshSession : IDisposable {
     ) SshChannel {
         let connectionService = ActivateService[ConnectionService]()
         let completionSource = TaskCompletionSource[SshChannel](TaskCreationOptions.RunContinuationsAsynchronously)
-        let channelId = await connectionService.OpenChannelAsync(openMessage, completionSource, cancellation)
+        let channelId = await connectionService
+            .OpenChannelAsync(openMessage, completionSource, cancellation)
             .ConfigureAwait(false)
         var channel SshChannel
         var requestResult bool
@@ -1199,7 +1195,8 @@ open class SshSession : IDisposable {
                 extensionInfo.Add(extensionName, string.Empty)
             }
         }
-        await Protocol!!.SendMessageAsync(ExtensionInfoMessage{ExtensionInfo: extensionInfo}, cancellation)
+        await Protocol!!
+            .SendMessageAsync(ExtensionInfoMessage{ExtensionInfo: extensionInfo}, cancellation)
             .ConfigureAwait(false)
     }
 
@@ -1254,7 +1251,8 @@ open class SshSession : IDisposable {
                 let authorizationCompletion = TaskCompletionSource[bool](
                     TaskCreationOptions.RunContinuationsAsynchronously
                 )
-                await channel.HandleRequestAsync(sessionChannelRequest.Request!!, authorizationCompletion, cancellation)
+                await channel
+                    .HandleRequestAsync(sessionChannelRequest.Request!!, authorizationCompletion, cancellation)
                     .ConfigureAwait(false)
                 let completeRequestAsync = async () -> {
                     let isAuthorized = await authorizationCompletion.Task.ConfigureAwait(false)
@@ -1363,24 +1361,24 @@ open class SshSession : IDisposable {
         await this
             .taskChain
             .RunInSequence(
-            async () -> {
-                let response = await result.Task.ConfigureAwait(false)
-                if message.WantReply {
-                    await SendMessageAsync(response, cancellation).ConfigureAwait(false)
-                }
-                if continuation != nil {
-                    await continuation(response).ConfigureAwait(false)
-                }
-            },
-            (ex Exception) -> {
-                Trace.TraceEvent(
-                    TraceEventType.Error,
-                    SshTraceEventIds.SessionRequestFailed,
-                    "OnSessionRequest send response failed with exception $ex."
-                )
-            },
-            cancellation
-        )
+                async () -> {
+                    let response = await result.Task.ConfigureAwait(false)
+                    if message.WantReply {
+                        await SendMessageAsync(response, cancellation).ConfigureAwait(false)
+                    }
+                    if continuation != nil {
+                        await continuation(response).ConfigureAwait(false)
+                    }
+                },
+                (ex Exception) -> {
+                    Trace.TraceEvent(
+                        TraceEventType.Error,
+                        SshTraceEventIds.SessionRequestFailed,
+                        "OnSessionRequest send response failed with exception $ex."
+                    )
+                },
+                cancellation
+            )
             .ConfigureAwait(false)
     }
 
@@ -1411,10 +1409,14 @@ open class SshSession : IDisposable {
                 )
             } else {
                 // Send the message indicating reconnect message tracking is starting.
-                await Protocol!!.SendMessageAsync(
-                    SessionRequestMessage{RequestType: ExtensionRequestTypes.EnableSessionReconnect, WantReply: false},
-                    cancellation
-                )
+                await Protocol!!
+                    .SendMessageAsync(
+                        SessionRequestMessage{
+                            RequestType: ExtensionRequestTypes.EnableSessionReconnect,
+                            WantReply: false
+                        },
+                        cancellation
+                    )
                     .ConfigureAwait(false)
                 // Start using the protocol extensions that include an extra field or two
                 // with every sent message.
@@ -1437,7 +1439,7 @@ open class SshSession : IDisposable {
         }
     }
 
-    internal func CreateReconnectToken(previousSessionId[]uint8, newSessionId[]uint8) Buffer {
+    internal func CreateReconnectToken(previousSessionId []uint8, newSessionId []uint8) Buffer {
         // To generate the reconnect token, combine the old session ID and new (re-negotiated)
         // session ID and sign the result using the new negotiated HMAC algorithm and key. This
         // proves that the old (secret) session ID is known while not disclosing it, and also
@@ -1454,7 +1456,7 @@ open class SshSession : IDisposable {
         return reconnectToken
     }
 
-    internal func VerifyReconnectToken(previousSessionId[]uint8, newSessionId[]uint8, reconnectToken Buffer) bool {
+    internal func VerifyReconnectToken(previousSessionId []uint8, newSessionId []uint8, reconnectToken Buffer) bool {
         var writer = SshDataWriter(Buffer(previousSessionId.Length + newSessionId.Length))
         writer.Write(previousSessionId)
         writer.Write(newSessionId)

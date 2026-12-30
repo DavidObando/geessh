@@ -73,16 +73,8 @@ open class InteropTests {
         )
         config.PublicKeyAlgorithms.Clear()
         config.PublicKeyAlgorithms.Add(pkAlgorithm)
-        let clientKey = if pkAlgorithm is Rsa {
-            this.clientRsaKey
-        } else {
-            pkAlgorithm!!.GenerateKeyPair()
-        }
-        let serverKey = if pkAlgorithm is Rsa {
-            this.serverRsaKey
-        } else {
-            pkAlgorithm!!.GenerateKeyPair()
-        }
+        let clientKey = if pkAlgorithm is Rsa { this.clientRsaKey } else { pkAlgorithm!!.GenerateKeyPair() }
+        let serverKey = if pkAlgorithm is Rsa { this.serverRsaKey } else { pkAlgorithm!!.GenerateKeyPair() }
         let hmacAlgorithm = config.HmacAlgorithms.Single((a HmacAlgorithm?) -> a?.Name == hmacAlgorithmName)
         config.HmacAlgorithms.Clear()
         config.HmacAlgorithms.Add(hmacAlgorithm)
@@ -180,13 +172,7 @@ open class InteropTests {
                 " -v" +
                 " -o \"IdentityFile=$clientKeyFile\"" +
                 " -o \"UserKnownHostsFile=$knownHostsFile\"" +
-                (
-                if reconnect {
-                    " -o \"Reconnect=true\""
-                } else {
-                    string.Empty
-                }
-            ) +
+                (if reconnect { " -o \"Reconnect=true\"" } else { string.Empty }) +
                 " -p $TestPort" +
                 " -l $TestUsername" +
                 " ${IPAddress.Loopback} $TestCommand"
@@ -278,16 +264,8 @@ ssh process output follows:
             out config,
             out pkAlgorithm
         )
-        let clientKey = if pkAlgorithm is Rsa {
-            this.clientRsaKey
-        } else {
-            pkAlgorithm.GenerateKeyPair()
-        }
-        let serverKey = if pkAlgorithm is Rsa {
-            this.serverRsaKey
-        } else {
-            pkAlgorithm.GenerateKeyPair()
-        }
+        let clientKey = if pkAlgorithm is Rsa { this.clientRsaKey } else { pkAlgorithm.GenerateKeyPair() }
+        let serverKey = if pkAlgorithm is Rsa { this.serverRsaKey } else { pkAlgorithm.GenerateKeyPair() }
         let client = DisconnectableSshClient(config, TestTS)
         var sshdProcess Process? = nil
         let configFile = Path.GetTempFileName()
@@ -336,9 +314,9 @@ ssh process output follows:
             var session SshClientSession? = nil
             for var i = 0; session == nil; i++ {
                 try {
-                    session = await client.OpenSessionAsync(IPAddress.Loopback.ToString(), TestPort).WithTimeout(
-                        InteropTests.Timeout
-                    )
+                    session = await client
+                        .OpenSessionAsync(IPAddress.Loopback.ToString(), TestPort)
+                        .WithTimeout(InteropTests.Timeout)
                 } catch (ex Exception) when ex is SocketException ||
                     (ex is SshConnectionException ce && ce.DisconnectReason == SshDisconnectReason.ConnectionLost) ||
                     ex.Message.IndexOf("connection", StringComparison.OrdinalIgnoreCase) >= 0 {
@@ -350,16 +328,15 @@ ssh process output follows:
                 }
             }
             session.Authenticating += (_ object?, e SshAuthenticatingEventArgs) -> {
-                if e.AuthenticationType == SshAuthenticationType.ServerPublicKey && e.PublicKey!!.GetPublicKeyBytes()
-                    .Equals(serverKey.GetPublicKeyBytes()) {
+                if e.AuthenticationType == SshAuthenticationType.ServerPublicKey &&
+                    e.PublicKey!!.GetPublicKeyBytes().Equals(serverKey.GetPublicKeyBytes()) {
                     e.AuthenticationTask = Task.FromResult[ClaimsPrincipal?](ClaimsPrincipal())
                 }
             }
             let serverAuthenticated = await session.AuthenticateServerAsync().WithTimeout(InteropTests.Timeout)
             Assert.True(serverAuthenticated)
-            let clientAuthenticated = await session.AuthenticateClientAsync(
-                SshClientCredentials(Environment.UserName, clientKey)
-            )
+            let clientAuthenticated = await session
+                .AuthenticateClientAsync(SshClientCredentials(Environment.UserName, clientKey))
                 .WithTimeout(InteropTests.Timeout)
             Assert.True(clientAuthenticated)
             await ForwardPortToServer(session)
@@ -408,16 +385,8 @@ sshd process output follows:
             out config,
             out pkAlgorithm
         )
-        let clientKey = if pkAlgorithm is Rsa {
-            this.clientRsaKey
-        } else {
-            pkAlgorithm.GenerateKeyPair()
-        }
-        let serverKey = if pkAlgorithm is Rsa {
-            this.serverRsaKey
-        } else {
-            pkAlgorithm.GenerateKeyPair()
-        }
+        let clientKey = if pkAlgorithm is Rsa { this.clientRsaKey } else { pkAlgorithm.GenerateKeyPair() }
+        let serverKey = if pkAlgorithm is Rsa { this.serverRsaKey } else { pkAlgorithm.GenerateKeyPair() }
         let client = DisconnectableSshClient(config, TestTS)
         var sshdProcess Process? = nil
         var sshProcess Process? = nil
@@ -637,16 +606,17 @@ ssh process output follows:
             )
             let acceptTask = clientListener.AcceptTcpClientAsync()
             using let serverConnection = TcpClient()
-            await TestTaskExtensions.WaitUntil(
-                async () -> {
-                    try {
-                        await serverConnection.ConnectAsync(IPAddress.Loopback, forwarder!!.RemotePort)
-                        return true
-                    } catch {
-                        return false
+            await TestTaskExtensions
+                .WaitUntil(
+                    async () -> {
+                        try {
+                            await serverConnection.ConnectAsync(IPAddress.Loopback, forwarder!!.RemotePort)
+                            return true
+                        } catch {
+                            return false
+                        }
                     }
-                }
-            )
+                )
                 .WithTimeout(InteropTests.Timeout)
             let serverStream = serverConnection.GetStream()
             using let clientConnection = await acceptTask.WithTimeout(InteropTests.Timeout)
@@ -667,17 +637,18 @@ ssh process output follows:
     private async func ReconnectToServer(client DisconnectableSshClient) {
         let session = client.Sessions.Single()
         // Reconnect is not enabled until a few messages are exchanged.
-        await TestTaskExtensions.WaitUntil(
-            () -> session.ProtocolExtensions?.ContainsKey(SshProtocolExtensionNames.SessionReconnect) == true
-        )
+        await TestTaskExtensions
+            .WaitUntil(
+                () -> session.ProtocolExtensions?.ContainsKey(SshProtocolExtensionNames.SessionReconnect) == true
+            )
             .WithTimeout(InteropTests.Timeout)
         client.Disconnect()
         // Wait for async processing of the disconnection.
         await TestTaskExtensions.WaitUntil(() -> !session.IsConnected).WithTimeout(InteropTests.Timeout)
         Assert.False(session.IsConnected)
-        await client.ReconnectSessionAsync(session, IPAddress.Loopback.ToString(), TestPort).WithTimeout(
-            InteropTests.Timeout
-        )
+        await client
+            .ReconnectSessionAsync(session, IPAddress.Loopback.ToString(), TestPort)
+            .WithTimeout(InteropTests.Timeout)
     }
 
     private open class DisconnectableSshClient : SshClient {
@@ -769,10 +740,10 @@ ssh process output follows:
                 let relativePath = "OpenSSH\\$name.exe"
                 for specialFolder in[]Environment
                     .SpecialFolder{
-                    Environment.SpecialFolder.System,
-                    Environment.SpecialFolder.ProgramFiles,
-                    Environment.SpecialFolder.ProgramFilesX86
-                } {
+                        Environment.SpecialFolder.System,
+                        Environment.SpecialFolder.ProgramFiles,
+                        Environment.SpecialFolder.ProgramFilesX86
+                    } {
                     let sshPath = Path.Combine(Environment.GetFolderPath(specialFolder), relativePath)
                     if File.Exists(sshPath) {
                         return sshPath
