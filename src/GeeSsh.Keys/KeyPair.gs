@@ -56,7 +56,7 @@ shared class KeyPair {
         keyPair IKeyPair,
         keyFormat KeyFormat = KeyFormat.Default,
         keyEncoding KeyEncoding = KeyEncoding.Default
-    )[]uint8 -> ExportKeyBytes(keyPair, nil, keyFormat, keyEncoding, includePrivate: false)
+    ) []uint8 -> ExportKeyBytes(keyPair, nil, keyFormat, keyEncoding, includePrivate: false)
 
     /// Exports the private key from a key pair, as a string.
     /// @exception ArgumentException The key pair does not have a private key.
@@ -95,7 +95,7 @@ shared class KeyPair {
         passphrase string? = nil,
         keyFormat KeyFormat = KeyFormat.Default,
         keyEncoding KeyEncoding = KeyEncoding.Default
-    )[]uint8 -> ExportKeyBytes(keyPair, passphrase, keyFormat, keyEncoding, includePrivate: true)
+    ) []uint8 -> ExportKeyBytes(keyPair, passphrase, keyFormat, keyEncoding, includePrivate: true)
 
     /// Imports a public key or public/private key pair from a string.
     /// @exception UnauthorizedAccessException The private key is encrypted and the
@@ -121,7 +121,7 @@ shared class KeyPair {
     /// @exception UnauthorizedAccessException The private key is encrypted and the
     /// [`passphrase`](paramref) was missing or incorrect.
     func ImportKeyBytes(
-        keyBytes[]?uint8,
+        keyBytes []?uint8,
         passphrase string? = nil,
         keyFormat KeyFormat = KeyFormat.Default,
         keyEncoding KeyEncoding = KeyEncoding.Default
@@ -163,11 +163,7 @@ shared class KeyPair {
                     if parts.Length >= 2 && parts[0].Length < 40 {
                         keyType = parts[0]
                         keyBytes = Encoding.UTF8.GetBytes(parts[1])
-                        comment = if parts.Length == 3 {
-                            parts[2].TrimEnd()
-                        } else {
-                            default(string?)
-                        }
+                        comment = if parts.Length == 3 { parts[2].TrimEnd() } else { default(string?) }
                         keyEncoding = KeyEncoding.Base64
                         keyFormat = KeyFormat.Ssh
                     }
@@ -226,7 +222,7 @@ shared class KeyPair {
         keyFormat KeyFormat,
         keyEncoding KeyEncoding,
         includePrivate bool
-    )[]uint8 {
+    ) []uint8 {
         var keyFormat = keyFormat
         var keyEncoding = keyEncoding
         if keyPair == nil {
@@ -236,11 +232,7 @@ shared class KeyPair {
             throw ArgumentException("The key pair object does not contain a private key.")
         }
         if keyFormat == KeyFormat.Default {
-            keyFormat = if includePrivate {
-                KeyFormat.Pkcs8
-            } else {
-                KeyFormat.Ssh
-            }
+            keyFormat = if includePrivate { KeyFormat.Pkcs8 } else { KeyFormat.Ssh }
         }
         if keyEncoding == KeyEncoding.Default {
             keyEncoding = switch keyFormat {

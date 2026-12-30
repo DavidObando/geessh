@@ -137,7 +137,6 @@ abstract class SshService : IDisposable {
             Disposed?(this, EventArgs.Empty)
         } catch (Exception) {
             // Ignore any exceptions thrown by disposed event handlers.
-
         }
     }
 

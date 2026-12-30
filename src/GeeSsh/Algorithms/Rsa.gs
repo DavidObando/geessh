@@ -159,7 +159,6 @@ open class Rsa : PublicKeyAlgorithm {
 
         func Dispose() {
             // Do not dispose the key pair - this class does not own it.
-
         }
     }
 

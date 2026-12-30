@@ -23,11 +23,7 @@ open class Pkcs1KeyFormatter : IKeyFormatter {
                 var reader = DerReader(keyData.Data)
                 reader.ReadInteger()
                 reader.ReadInteger()
-                keyData.KeyType = if reader.Available > 0 {
-                    PrivateKeyType
-                } else {
-                    PublicKeyType
-                }
+                keyData.KeyType = if reader.Available > 0 { PrivateKeyType } else { PublicKeyType }
             } catch (Exception) {
                 return nil
             }
@@ -190,7 +186,7 @@ open class Pkcs1KeyFormatter : IKeyFormatter {
             return decryptedKeyData
         }
 
-        private func DeriveDecryptionKey(passphraseBytes[]uint8, iv[]uint8, keyLength int32)[]uint8 {
+        private func DeriveDecryptionKey(passphraseBytes []uint8, iv []uint8, keyLength int32) []uint8 {
             // Reference EVP_BytesToKey() from
             // https://github.com/openssl/openssl/blob/OpenSSL_1_1_1-stable/crypto/evp/evp_key.c#L74
             // Justification: MD5 is used only for decrypting (importing) keys, not encrypting.

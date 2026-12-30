@@ -52,13 +52,7 @@ abstract class SshMessage {
     }
 
     func ConvertTo[T SshMessage init()](copy bool = false) T {
-        var reader = SshDataReader(
-            if copy {
-                RawBytes.Copy()
-            } else {
-                RawBytes
-            }
-        )
+        var reader = SshDataReader(if copy { RawBytes.Copy() } else { RawBytes })
         let message = T()
         message.Read(&reader)
         return message
@@ -85,10 +79,8 @@ abstract class SshMessage {
             }
             if config.Messages.TryGetValue(messageType, out var type) {
                 return cast[SshMessage](Activator.CreateInstance(type)!!)
-            } else if messageContext != nil && config.ContextualMessages.TryGetValue(
-                (messageType, messageContext),
-                out type
-            ) {
+            } else if messageContext != nil &&
+                config.ContextualMessages.TryGetValue((messageType, messageContext), out type) {
                 return cast[SshMessage](Activator.CreateInstance(type)!!)
             }
             return nil

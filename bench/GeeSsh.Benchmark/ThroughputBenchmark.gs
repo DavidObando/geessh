@@ -19,7 +19,7 @@ internal open class ThroughputBenchmark : Benchmark {
     private let server SshServer
     private let serverTask Task
     private let client SshClient
-    private let messageData[]uint8
+    private let messageData []uint8
     private let withEncryption bool
 
     // Reuse a single session+channel across all runs.
@@ -35,22 +35,14 @@ internal open class ThroughputBenchmark : Benchmark {
         "Throughput - $messageSize byte messages ${(if withEncryption { "with" } else { "without" })} encryption",
         "session-throughput",
         Dictionary[string, string]{
-            "encryption": if withEncryption {
-                "true"
-            } else {
-                "false"
-            },
+            "encryption": if withEncryption { "true" } else { "false" },
             "size": messageSize.ToString()
         }
     ) {
         HigherIsBetter[BytesAllocatedMeasurement] = false
         HigherIsBetter[BytesCopiedMeasurement] = false
         let trace = TraceSource("SessionSetupBenchmark")
-        let config = if withEncryption {
-            SshSessionConfiguration.Default
-        } else {
-            SshSessionConfiguration.NoSecurity
-        }
+        let config = if withEncryption { SshSessionConfiguration.Default } else { SshSessionConfiguration.NoSecurity }
         this.server = SshServer(config, trace)
         this.client = SshClient(config, trace)
         this.messageData = [messageSize]uint8

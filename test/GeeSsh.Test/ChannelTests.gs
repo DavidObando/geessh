@@ -505,7 +505,7 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
             e.Channel.Request += (sender object?, e SshRequestEventArgs[ChannelRequestMessage]) -> {
                 serverRequest = e.Request
                 e.ResponseTask = Task.Run[SshMessage](
-                    async func () SshMessage {
+                    async func() SshMessage {
                         await Task.Delay(100)
                         return ChannelSuccessMessage()
                     }
@@ -587,9 +587,9 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         }
         const testRequestType = "test"
         let clientRequest = ChannelRequestMessage{RequestType: testRequestType, WantReply: true}
-        let result = await clientChannel.RequestAsync(clientRequest, CancellationToken.None).WithTimeout(
-            ChannelTests.Timeout
-        )
+        let result = await clientChannel
+            .RequestAsync(clientRequest, CancellationToken.None)
+            .WithTimeout(ChannelTests.Timeout)
         Assert.Equal(success, result)
         Assert.NotNull(serverRequest)
         Assert.Equal(testRequestType, serverRequest!!.RequestType)
@@ -613,7 +613,7 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         // Cancel the request before it is sent.
         cancellationSource.Cancel()
         await Assert.ThrowsAnyAsync[OperationCanceledException](
-            func () Task {
+            func() Task {
                 return clientChannel.RequestAsync(clientRequest, cancellationSource.Token)
             }
         )
@@ -643,7 +643,7 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
             .WithTimeout(ChannelTests.Timeout)
         let clientRequest = ChannelRequestMessage{RequestType: "test", WantReply: true}
         await Assert.ThrowsAnyAsync[OperationCanceledException](
-            func () Task {
+            func() Task {
                 return clientChannel.RequestAsync(clientRequest, cancellationSource.Token)
             }
         )
@@ -663,7 +663,7 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
                 if e.RequestType == "close" {
                     // Close the channel while handling the request.
                     e.ResponseTask = Task.Run[SshMessage](
-                        async func () SshMessage {
+                        async func() SshMessage {
                             await ce.Channel.CloseAsync()
                             return ChannelSuccessMessage()
                         }
@@ -711,7 +711,7 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
 
     @Theory
     @MemberData("GetTestChannelData")
-    async func SendChannelData(data[][]uint8) {
+    async func SendChannelData(data [][]uint8) {
         let channels = await OpenClientChannelAsync()
         await SendDataFromClientToServerChannelAsync(data, channels.Client, channels.Server)
     }
@@ -830,7 +830,6 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
             await sendTask.WithTimeout(ChannelTests.Timeout)
         } catch (OperationCanceledException) {
             // Cancelling the send may be reported to the caller, but must not close the session.
-
         }
         let receivedData = await receivedCompletion.Task.WithTimeout(ChannelTests.Timeout)
         Assert.Equal([]uint8{1, 2, 3}, receivedData)
@@ -841,7 +840,7 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
 
     @Theory
     @MemberData("GetTestChannelData")
-    async func SendServerChannelData(data[][]uint8) {
+    async func SendServerChannelData(data [][]uint8) {
         await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
         let (clientChannel, serverChannel) = await OpenClientChannelAsync()
         var receivedCompletion TaskCompletionSource[[]uint8]? = nil
@@ -963,7 +962,7 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
 
     @Theory
     @MemberData("GetTestChannelData")
-    async func SendChannelDataOverMultipleChannels(data[][]uint8) {
+    async func SendChannelDataOverMultipleChannels(data [][]uint8) {
         const ParallelTasks = 200
         await this.sessionPair.ConnectAsync().WithTimeout(ChannelTests.Timeout)
         let serverChannels = Enumerable
@@ -1108,10 +1107,9 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
             BindingFlags.Instance | BindingFlags.NonPublic
         )
         let adjustRemoteWindow = cast[Action[uint32]](
-            typeof(SshChannel).GetMethod(
-                "AdjustRemoteWindow",
-                BindingFlags.Instance | BindingFlags.NonPublic
-            )!!.CreateDelegate(typeof((uint32) -> void), serverChannel)
+            typeof(SshChannel)
+                .GetMethod("AdjustRemoteWindow", BindingFlags.Instance | BindingFlags.NonPublic)!!
+                .CreateDelegate(typeof((uint32) -> void), serverChannel)
         )
         let totalCredit = int64(uint32(remoteWindowSizeField!!.GetValue(serverChannel))) + int64(AdjustmentCount)
         let sendTask = serverChannel.SendAsync(GeeSsh.Buffer(int32(totalCredit)), CancellationToken.None)
@@ -1343,9 +1341,10 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
             let activateMethod = typeof(SshSession)
                 .GetMethods()
                 .Single(
-                (m MethodInfo) -> m.Name == "ActivateService" && m.IsGenericMethodDefinition && m.GetParameters()
-                    .Length == 0
-            )
+                    (m MethodInfo) -> m.Name == "ActivateService" &&
+                        m.IsGenericMethodDefinition &&
+                        m.GetParameters().Length == 0
+                )
                 .MakeGenericMethod(connectionServiceType!!)
             let connectionService object? = activateMethod.Invoke(session, nil)
             let field FieldInfo? = connectionServiceType!!.GetField(
@@ -1376,9 +1375,10 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
             let activateMethod = typeof(SshSession)
                 .GetMethods()
                 .Single(
-                (m MethodInfo) -> m.Name == "ActivateService" && m.IsGenericMethodDefinition && m.GetParameters()
-                    .Length == 0
-            )
+                    (m MethodInfo) -> m.Name == "ActivateService" &&
+                        m.IsGenericMethodDefinition &&
+                        m.GetParameters().Length == 0
+                )
                 .MakeGenericMethod(connectionServiceType!!)
             let connectionService object? = activateMethod.Invoke(session, nil)
             let hookProperty PropertyInfo? = connectionServiceType!!.GetProperty(
@@ -1421,7 +1421,7 @@ Reason: `) + SshChannelOpenFailureReason.ConnectFailed.ToString(), (cast[SshChan
         }
 
         private async func SendDataFromClientToServerChannelAsync(
-            data[][]uint8,
+            data [][]uint8,
             clientChannel SshChannel,
             serverChannel SshChannel,
             closeChannels bool = true

@@ -65,7 +65,7 @@ class TaskChain : IDisposable {
                 // so that all subsequent queueing will succeed.
                 runInSequenceTask = nil
             }
-            let RunTaskAsync = async func () {
+            let RunTaskAsync = async func() {
                 try {
                     await completionSource.Task.ConfigureAwait(false)
                     await task().ConfigureAwait(false)
@@ -79,12 +79,13 @@ class TaskChain : IDisposable {
                 // the ones before it.
                 runInSequenceTask = Task.Run(RunTaskAsync, CancellationToken.None)
             } else {
-                runInSequenceTask = runInSequenceTask!!.ContinueWith(
-                    (_ Task) -> RunTaskAsync(),
-                    CancellationToken.None,
-                    TaskContinuationOptions.None,
-                    TaskScheduler.Default
-                )
+                runInSequenceTask = runInSequenceTask!!
+                    .ContinueWith(
+                        (_ Task) -> RunTaskAsync(),
+                        CancellationToken.None,
+                        TaskContinuationOptions.None,
+                        TaskScheduler.Default
+                    )
                     .Unwrap()
             }
             queued = true
@@ -145,6 +146,5 @@ class TaskChain : IDisposable {
         // SemaphoreSlim.Dispose() only disposes it's wait handle, which is not initialized unless its AvailableWaitHandle
         // property is read, which we don't use.
         // semaphore.Dispose();
-
     }
 }

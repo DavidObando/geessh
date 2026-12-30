@@ -7,7 +7,7 @@ import System.Text
 @SshMessage("SSH_MSG_USERAUTH_FAILURE", uint8(51))
 open class AuthenticationFailureMessage : AuthenticationMessage {
     open override prop MessageType uint8 -> MessageNumber
-    prop MethodNames[]?string
+    prop MethodNames []?string
     prop PartialSuccess bool
 
     protected open override func OnRead(ref reader SshDataReader) {

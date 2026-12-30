@@ -35,7 +35,7 @@ internal class SlowStream : Stream {
         set -> this.BaseStream.Position = value
     }
 
-    override func Read(buffer[]uint8, offset int32, count int32) int32 {
+    override func Read(buffer []uint8, offset int32, count int32) int32 {
         throw NotSupportedException("Synchronous stream methods are not supported.")
     }
 
@@ -43,7 +43,7 @@ internal class SlowStream : Stream {
 
     override func SetLength(value int64) -> BaseStream.SetLength(value)
 
-    override func Write(buffer[]uint8, offset int32, count int32) {
+    override func Write(buffer []uint8, offset int32, count int32) {
         throw NotSupportedException("Synchronous stream methods are not supported.")
     }
 
@@ -51,11 +51,13 @@ internal class SlowStream : Stream {
         throw NotSupportedException("Synchronous stream methods are not supported.")
     }
 
-    override func ReadAsync(buffer[]uint8, offset int32, count int32, cancellationToken CancellationToken) Task[int32] {
+    override func ReadAsync(buffer []uint8, offset int32, count int32, cancellationToken CancellationToken) Task[
+        int32
+    ] {
         return BaseStream.ReadAsync(buffer, offset, count, cancellationToken)
     }
 
-    override func WriteAsync(buffer[]uint8, offset int32, count int32, cancellationToken CancellationToken) Task {
+    override func WriteAsync(buffer []uint8, offset int32, count int32, cancellationToken CancellationToken) Task {
         let segment = [count]uint8
         Array.Copy(buffer, offset, segment, 0, count)
         lock this.writeQueue {

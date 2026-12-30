@@ -19,16 +19,16 @@ internal open class KeyExchangeInitMessage : KeyExchangeMessage {
         private set;
     }
 
-    prop KeyExchangeAlgorithms[]?string
-    prop ServerHostKeyAlgorithms[]?string
-    prop EncryptionAlgorithmsClientToServer[]?string
-    prop EncryptionAlgorithmsServerToClient[]?string
-    prop MacAlgorithmsClientToServer[]?string
-    prop MacAlgorithmsServerToClient[]?string
-    prop CompressionAlgorithmsClientToServer[]?string
-    prop CompressionAlgorithmsServerToClient[]?string
-    prop LanguagesClientToServer[]?string
-    prop LanguagesServerToClient[]?string
+    prop KeyExchangeAlgorithms []?string
+    prop ServerHostKeyAlgorithms []?string
+    prop EncryptionAlgorithmsClientToServer []?string
+    prop EncryptionAlgorithmsServerToClient []?string
+    prop MacAlgorithmsClientToServer []?string
+    prop MacAlgorithmsServerToClient []?string
+    prop CompressionAlgorithmsClientToServer []?string
+    prop CompressionAlgorithmsServerToClient []?string
+    prop LanguagesClientToServer []?string
+    prop LanguagesServerToClient []?string
     prop FirstKexPacketFollows bool
     prop Reserved uint32
 
@@ -70,7 +70,7 @@ internal open class KeyExchangeInitMessage : KeyExchangeMessage {
 
     prop AllowsNone bool {
         get {
-            let IncludesNone = func (algorithms[]?string) bool {
+            let IncludesNone = func(algorithms []?string) bool {
                 return algorithms?.Contains("none") == true
             }
             return IncludesNone(KeyExchangeAlgorithms) &&

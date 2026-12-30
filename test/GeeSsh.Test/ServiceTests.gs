@@ -61,9 +61,9 @@ open class ServiceTests : IDisposable {
     private async func CloseSessions() {
         this.sessionPair.ServerStream.Close()
         this.sessionPair.ClientStream.Close()
-        await Task.WhenAll(this.serverClosedSemaphore.WaitAsync(), this.clientClosedSemaphore.WaitAsync()).WithTimeout(
-            ServiceTests.Timeout
-        )
+        await Task
+            .WhenAll(this.serverClosedSemaphore.WaitAsync(), this.clientClosedSemaphore.WaitAsync())
+            .WithTimeout(ServiceTests.Timeout)
     }
 
     @Fact

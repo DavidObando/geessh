@@ -73,7 +73,6 @@ open class SshSessionConfiguration {
         CompressionAlgorithms.Add(SshAlgorithms.Compression.None)
         if enableCompression {
             // TODO: Add compression algorithm(s).
-
         }
     }
 

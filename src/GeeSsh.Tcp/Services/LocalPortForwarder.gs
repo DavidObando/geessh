@@ -38,14 +38,7 @@ open class LocalPortForwarder : SshService {
         // was unspecified and a specific (nonzero) local port was specified. Whether
         // or not a specific local port was specified, the local port may be changed
         // by the TCP listener factory. In that case the remote port does not change.
-        RemotePort = remotePort ??
-            (
-            if localPort != 0 {
-                localPort
-            } else {
-                nil
-            }
-        )
+        RemotePort = remotePort ?? (if localPort != 0 { localPort } else { nil })
         this.disposeCancellationSource = CancellationTokenSource()
     }
 
@@ -81,13 +74,13 @@ open class LocalPortForwarder : SshService {
                 .pfs
                 .TcpListenerFactory
                 .CreateTcpListenerAsync(
-                RemotePort,
-                listenAddress,
-                LocalPort,
-                canChangeLocalPort: true,
-                trace,
-                cancellation
-            )
+                    RemotePort,
+                    listenAddress,
+                    LocalPort,
+                    canChangeLocalPort: true,
+                    trace,
+                    cancellation
+                )
                 .ConfigureAwait(false)
             LocalPort = (cast[IPEndPoint](this.listener!!.LocalEndpoint)).Port
             // The SSH protocol specifies that "localhost" or "" (any) should be dual-mode.
@@ -106,13 +99,13 @@ open class LocalPortForwarder : SshService {
                         .pfs
                         .TcpListenerFactory
                         .CreateTcpListenerAsync(
-                        RemotePort,
-                        listenAddress,
-                        LocalPort,
-                        canChangeLocalPort: false,
-                        trace,
-                        cancellation
-                    )
+                            RemotePort,
+                            listenAddress,
+                            LocalPort,
+                            canChangeLocalPort: false,
+                            trace,
+                            cancellation
+                        )
                         .ConfigureAwait(false)
                 } catch (sockex SocketException) when sockex.SocketErrorCode == SocketError.AddressNotAvailable {
                     // The OS may support IPv6 while there actually no network interfaces
@@ -124,7 +117,6 @@ open class LocalPortForwarder : SshService {
                         "${"PortForwardingService"} failed to listen on $listenAddress:$LocalPort: $message"
                     )
                     // Do not rethrow, just skip IPv6 in this case.
-
                 }
             }
         } catch (sockex SocketException) {
@@ -154,13 +146,7 @@ open class LocalPortForwarder : SshService {
 
     private async func AcceptConnections() void {
         try {
-            let acceptTasks = [
-                if this.listener2 == nil {
-                    1
-                } else {
-                    2
-                }
-            ]Task[TcpClient?]
+            let acceptTasks = [if this.listener2 == nil { 1 } else { 2 }]Task[TcpClient?]
             acceptTasks[0] = this.AcceptConnectionAsync(this.listener)
             if this.listener2 != nil {
                 acceptTasks[1] = this.AcceptConnectionAsync(this.listener2)
@@ -183,14 +169,14 @@ open class LocalPortForwarder : SshService {
                     channel = await this
                         .pfs
                         .OpenChannelAsync(
-                        Session,
-                        this.channelType,
-                        originatorEndPoint,
-                        RemoteHost ?? IPAddressConversions.ToString(LocalIPAddress),
-                        RemotePort ?? LocalPort,
-                        cancellation,
-                        waitForForwardedPort: this.channelType == PortForwardingService.PortForwardChannelType
-                    )
+                            Session,
+                            this.channelType,
+                            originatorEndPoint,
+                            RemoteHost ?? IPAddressConversions.ToString(LocalIPAddress),
+                            RemotePort ?? LocalPort,
+                            cancellation,
+                            waitForForwardedPort: this.channelType == PortForwardingService.PortForwardChannelType
+                        )
                         .ConfigureAwait(false)
                 } catch (SshChannelException) {
                     // The channel could not be opened. (The exception was already traced.)
@@ -215,11 +201,11 @@ open class LocalPortForwarder : SshService {
                 let forwardedStream Stream? = await this
                     .pfs
                     .OnForwardedPortConnectingAsync(
-                    RemotePort ?? LocalPort,
-                    isIncoming: false,
-                    SshStream(channel),
-                    cancellation
-                )
+                        RemotePort ?? LocalPort,
+                        isIncoming: false,
+                        SshStream(channel),
+                        cancellation
+                    )
                     .ConfigureAwait(false)
                 if forwardedStream == nil {
                     // The event handler rejected the connection.

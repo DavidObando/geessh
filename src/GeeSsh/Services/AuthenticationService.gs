@@ -78,10 +78,11 @@ internal open class AuthenticationService : SshService {
             }
             default {
                 SetCurrentRequest(nil)
-                await Session.SendMessageAsync(
-                    AuthenticationFailureMessage{MethodNames: Session.Config.AuthenticationMethods.ToArray()},
-                    cancellation
-                )
+                await Session
+                    .SendMessageAsync(
+                        AuthenticationFailureMessage{MethodNames: Session.Config.AuthenticationMethods.ToArray()},
+                        cancellation
+                    )
                     .ConfigureAwait(false)
             }
         }
@@ -167,7 +168,7 @@ internal open class AuthenticationService : SshService {
             ).ConfigureAwait(false)
             return false
         }
-        let sessionId[]?uint8 = Session.SessionId
+        let sessionId []?uint8 = Session.SessionId
         if sessionId == nil {
             throw InvalidOperationException("Session ID not initialized.")
         }
@@ -298,14 +299,16 @@ internal open class AuthenticationService : SshService {
         // TODO: Move this up and skip for PK query
         this.authenticationFailureCount++
         Session.Trace.TraceEvent(TraceEventType.Warning, SshTraceEventIds.ClientAuthenticationFailed, message)
-        await Session.SendMessageAsync(
-            AuthenticationFailureMessage{MethodNames: Session.Config.AuthenticationMethods.ToArray()},
-            cancellation
-        )
+        await Session
+            .SendMessageAsync(
+                AuthenticationFailureMessage{MethodNames: Session.Config.AuthenticationMethods.ToArray()},
+                cancellation
+            )
             .ConfigureAwait(false)
         // Allow trying again with another authentication method. But prevent unlimited tries.
         if this.authenticationFailureCount >= Session.Config.MaxClientAuthenticationAttempts {
-            await Session.CloseAsync(SshDisconnectReason.NoMoreAuthMethodsAvailable, "Authentication failed.")
+            await Session
+                .CloseAsync(SshDisconnectReason.NoMoreAuthMethodsAvailable, "Authentication failed.")
                 .ConfigureAwait(false)
         }
     }
@@ -408,7 +411,8 @@ internal open class AuthenticationService : SshService {
             }
             if this.clientAuthenticationMethods!!.Count == 0 {
                 throw InvalidOperationException(
-                    "Could not prepare request for authentication method(s): " + string.Join(", ", configuredMethods) +
+                    "Could not prepare request for authentication method(s): " +
+                        string.Join(", ", configuredMethods) +
                         ". Supply client credentials or enable None or Interactive authentication methods."
                 )
             }
@@ -484,7 +488,7 @@ internal open class AuthenticationService : SshService {
         key IKeyPair
     ) GeeSsh
         .Buffer {
-        let sessionId[]?uint8 = Session.SessionId
+        let sessionId []?uint8 = Session.SessionId
         if sessionId == nil {
             throw InvalidOperationException("Session ID not initialized.")
         }

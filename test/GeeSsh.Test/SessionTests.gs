@@ -81,16 +81,17 @@ open class SessionTests : IDisposable {
         )
         await blockingStream.CloseStarted.Task.WithTimeout(SessionTests.Timeout)
         // A concurrent Dispose must not repeat the teardown, which disposes the protocol again.
-        await Task.Run(
-            () -> {
-                blockingStream.InTrackedCall.Value = true
-                try {
-                    this.serverSession.Dispose()
-                } finally {
-                    blockingStream.InTrackedCall.Value = false
+        await Task
+            .Run(
+                () -> {
+                    blockingStream.InTrackedCall.Value = true
+                    try {
+                        this.serverSession.Dispose()
+                    } finally {
+                        blockingStream.InTrackedCall.Value = false
+                    }
                 }
-            }
-        )
+            )
             .WithTimeout(SessionTests.Timeout)
         Assert.Equal(0, blockingStream.TrackedCloseCount)
         blockingStream.AllowClose.Set()
@@ -102,9 +103,9 @@ open class SessionTests : IDisposable {
         await this.sessionPair.ConnectAsync(authenticate: false).WithTimeout(SessionTests.Timeout)
         this.sessionPair.ServerStream.Close()
         this.sessionPair.ClientStream.Close()
-        await Task.WhenAll(this.serverClosedSemaphore.WaitAsync(), this.clientClosedSemaphore.WaitAsync()).WithTimeout(
-            SessionTests.Timeout
-        )
+        await Task
+            .WhenAll(this.serverClosedSemaphore.WaitAsync(), this.clientClosedSemaphore.WaitAsync())
+            .WithTimeout(SessionTests.Timeout)
         Assert.NotNull(this.serverClosedEvent)
         Assert.Equal(SshDisconnectReason.ConnectionLost, this.serverClosedEvent!!.Reason)
         Assert.IsType[SshConnectionException](this.serverClosedEvent!!.Exception)
@@ -125,9 +126,9 @@ open class SessionTests : IDisposable {
     async func CloseServerSession() {
         await this.sessionPair.ConnectAsync(authenticate: false).WithTimeout(SessionTests.Timeout)
         await this.serverSession.CloseAsync(TestDisconnectReason)
-        await Task.WhenAll(this.serverClosedSemaphore.WaitAsync(), this.clientClosedSemaphore.WaitAsync()).WithTimeout(
-            SessionTests.Timeout
-        )
+        await Task
+            .WhenAll(this.serverClosedSemaphore.WaitAsync(), this.clientClosedSemaphore.WaitAsync())
+            .WithTimeout(SessionTests.Timeout)
         Assert.NotNull(this.clientClosedEvent)
         Assert.Equal(TestDisconnectReason, this.clientClosedEvent!!.Reason)
         Assert.IsType[SshConnectionException](this.clientClosedEvent!!.Exception)
@@ -141,9 +142,9 @@ open class SessionTests : IDisposable {
     async func CloseClientSession() {
         await this.sessionPair.ConnectAsync(authenticate: false).WithTimeout(SessionTests.Timeout)
         await this.clientSession.CloseAsync(TestDisconnectReason)
-        await Task.WhenAll(this.serverClosedSemaphore.WaitAsync(), this.clientClosedSemaphore.WaitAsync()).WithTimeout(
-            SessionTests.Timeout
-        )
+        await Task
+            .WhenAll(this.serverClosedSemaphore.WaitAsync(), this.clientClosedSemaphore.WaitAsync())
+            .WithTimeout(SessionTests.Timeout)
         Assert.NotNull(this.serverClosedEvent)
         Assert.Equal(TestDisconnectReason, this.serverClosedEvent!!.Reason)
         Assert.IsType[SshConnectionException](this.clientClosedEvent!!.Exception)
@@ -231,11 +232,7 @@ open class SessionTests : IDisposable {
         let queryEventCompletion = TaskCompletionSource[SshAuthenticatingEventArgs]()
         this.serverSession.Authenticating += (sender object?, e SshAuthenticatingEventArgs) -> {
             e.AuthenticationTask = Task.FromResult[ClaimsPrincipal?](
-                if result {
-                    ClaimsPrincipal()
-                } else {
-                    default(ClaimsPrincipal?)
-                }
+                if result { ClaimsPrincipal() } else { default(ClaimsPrincipal?) }
             )
             queryEventCompletion.SetResult(e)
         }
@@ -497,7 +494,6 @@ open class SessionTests : IDisposable {
             )
         } catch (Exception) {
             // The session may already be torn down; the assertions below still apply.
-
         }
         for var i = 0; i < 100 && this.serverSession.Principal == nil; i++ {
             await Task.Delay(20)
@@ -656,43 +652,48 @@ open class SessionTests : IDisposable {
         // Attempts to send messages should throw connection exceptions
         // or disposed exceptions, depending on timing.
         let testRequest = SessionRequestMessage{RequestType: "test"}
-        var ex = await Assert.ThrowsAnyAsync[Exception](
-            func () Task {
-                return this.clientSession.RequestAsync(testRequest)
-            }
-        )
+        var ex = await Assert
+            .ThrowsAnyAsync[Exception](
+                func() Task {
+                    return this.clientSession.RequestAsync(testRequest)
+                }
+            )
             .WithTimeout(SessionTests.Timeout)
         Assert.True(ex is SshConnectionException || ex is ObjectDisposedException)
-        ex = await Assert.ThrowsAnyAsync[Exception](
-            func () Task {
-                return this.serverSession.RequestAsync(testRequest)
-            }
-        )
+        ex = await Assert
+            .ThrowsAnyAsync[Exception](
+                func() Task {
+                    return this.serverSession.RequestAsync(testRequest)
+                }
+            )
             .WithTimeout(SessionTests.Timeout)
         Assert.True(ex is SshConnectionException || ex is ObjectDisposedException)
         // The sessions should both be closed (not merely disconnected).
-        await TestTaskExtensions.WaitUntil(
-            () -> !this.clientSession.IsConnected &&
-                this.clientSession.IsClosed &&
-                !this.serverSession.IsConnected &&
-                this.serverSession.IsClosed
-        )
+        await TestTaskExtensions
+            .WaitUntil(
+                () -> !this.clientSession.IsConnected &&
+                    this.clientSession.IsClosed &&
+                    !this.serverSession.IsConnected &&
+                    this.serverSession.IsClosed
+            )
             .WithTimeout(SessionTests.Timeout)
         // Disconnection events should not be raised when reconnect is not enabled.
         Assert.False(clientDisconnectedEvent)
         Assert.False(serverDisconnectedEvent)
         // Attempts to send messages should now throw disposed exceptions.
-        await Assert.ThrowsAsync[ObjectDisposedException](
-            func () Task {
-                return this.clientSession.RequestAsync(testRequest)
-            }
-        )
+        await Assert
+            .ThrowsAsync[ObjectDisposedException](
+                func() Task {
+                    return this.clientSession.RequestAsync(testRequest)
+                }
+            )
             .WithTimeout(SessionTests.Timeout)
-        await Assert.ThrowsAsync[ObjectDisposedException](
-            func () Task {
-                return this.serverSession.RequestAsync(testRequest)
-            }
-        )
+        await Assert
+            .ThrowsAsync[ObjectDisposedException](
+                func() Task {
+                    return this.serverSession.RequestAsync(testRequest)
+                }
+            )
             .WithTimeout(SessionTests.Timeout)
     }
 
@@ -700,7 +701,7 @@ open class SessionTests : IDisposable {
     async func OverlappingSessionRequests() {
         await this.sessionPair.ConnectAsync(authenticate: false).WithTimeout(SessionTests.Timeout)
         Assert.True(await this.clientSession.AuthenticateAsync((TestUsername, TestPassword)))
-        let AsyncResponse = async func (delay TimeSpan, success bool) SshMessage {
+        let AsyncResponse = async func(delay TimeSpan, success bool) SshMessage {
             await Task.Delay(delay)
             return if success {
                 cast[SshMessage](SessionRequestSuccessMessage())
@@ -711,11 +712,7 @@ open class SessionTests : IDisposable {
         this.serverSession.Request += (_ object?, e SshRequestEventArgs[SessionRequestMessage]) -> {
             let success = e.RequestType == "2" || e.RequestType == "4"
             // Use a longer delay for the first message, so it completes after the second one.
-            let delay = if success {
-                TimeSpan.Zero
-            } else {
-                TimeSpan.FromSeconds(1)
-            }
+            let delay = if success { TimeSpan.Zero } else { TimeSpan.FromSeconds(1) }
             e.ResponseTask = AsyncResponse(delay, success)
             return
         }
@@ -910,7 +907,7 @@ open class SessionTests : IDisposable {
         private func CreateMismatchedSignature(
             algorithm PublicKeyAlgorithm,
             signingKey IKeyPair,
-            sessionId[]?uint8,
+            sessionId []?uint8,
             username string,
             claimedPublicKey GeeSsh.Buffer
         ) GeeSsh

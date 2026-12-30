@@ -72,7 +72,6 @@ open class ChannelSignalMessage : ChannelRequestMessage {
                 writer.Write(false) // Core dumped
                 writer.Write(ErrorMessage ?? string.Empty, Encoding.UTF8)
                 writer.Write(string.Empty, Encoding.ASCII) // Language tag
-
             }
             default {
                 throw ArgumentException("Unknown signal message request type: $RequestType")
@@ -94,7 +93,6 @@ open class ChannelSignalMessage : ChannelRequestMessage {
                 reader.ReadBoolean() // Core dumped
                 ErrorMessage = reader.ReadString(Encoding.UTF8)
                 reader.ReadString(Encoding.ASCII) // Language tag
-
             }
             default { }
         }

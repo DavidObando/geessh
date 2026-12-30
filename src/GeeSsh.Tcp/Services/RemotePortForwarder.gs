@@ -88,12 +88,8 @@ open class RemotePortForwarder : RemotePortConnector {
             }
             // The event handler may return a transformed channel stream.
             let sshStream = SshStream(channel)
-            let forwardedStream Stream? = await pfs.OnForwardedPortConnectingAsync(
-                remotePort ?? localPort,
-                isIncoming: true,
-                sshStream,
-                cancellation
-            )
+            let forwardedStream Stream? = await pfs
+                .OnForwardedPortConnectingAsync(remotePort ?? localPort, isIncoming: true, sshStream, cancellation)
                 .ConfigureAwait(false)
             if forwardedStream == nil {
                 // The event handler rejected the connection.
@@ -205,18 +201,10 @@ open class RemotePortForwarder : RemotePortConnector {
             // the delay time then try the second one and return whichever one connects first.
             // Use a short delay when connecting to localhost. Otherwise use the recommended delay
             // according to https://datatracker.ietf.org/doc/html/rfc8305#section-5
-            let connectionAttemptDelay = (
-                if host == "localhost" {
-                    10
-                } else {
-                    250
-                }
-            )
+            let connectionAttemptDelay = (if host == "localhost" { 10 } else { 250 })
             // Note Task.WhenAny() never throws; it returns whichever task completed or faulted first.
-            var completedOrFaultedTask = await Task.WhenAny(
-                connectTask,
-                Task.Delay(connectionAttemptDelay, cancellation)
-            )
+            var completedOrFaultedTask = await Task
+                .WhenAny(connectTask, Task.Delay(connectionAttemptDelay, cancellation))
                 .ConfigureAwait(false)
             if completedOrFaultedTask == connectTask {
                 if !completedOrFaultedTask.IsFaulted {

@@ -42,20 +42,11 @@ open class PipeTests {
         let (clientChannel2, serverChannel2) = await this.sessionPair2.OpenChannelAsync()
         let pipeTask = serverChannel1.PipeAsync(serverChannel2)
         let closedCompletion = TaskCompletionSource[SshChannelClosedEventArgs]()
-        (
-            if closeTarget {
-                clientChannel1
-            } else {
-                clientChannel2
-            }
-        ).Closed += (sender object?, e SshChannelClosedEventArgs) -> closedCompletion.TrySetResult(e)
-        await (
-            if closeTarget {
-                clientChannel2
-            } else {
-                clientChannel1
-            }
-        ).CloseAsync()
+        (if closeTarget { clientChannel1 } else { clientChannel2 }).Closed += (
+            sender object?,
+            e SshChannelClosedEventArgs
+        ) -> closedCompletion.TrySetResult(e)
+        await (if closeTarget { clientChannel2 } else { clientChannel1 }).CloseAsync()
         await closedCompletion.Task.WithTimeout(PipeTests.Timeout)
         await pipeTask.WithTimeout(PipeTests.Timeout)
     }
@@ -70,20 +61,11 @@ open class PipeTests {
         let _ = serverChannel1.PipeAsync(serverChannel2)
         let testData = GeeSsh.Buffer.From(Encoding.UTF8.GetBytes("test"))
         let dataCompletion = TaskCompletionSource[GeeSsh.Buffer]()
-        (
-            if fromTarget {
-                clientChannel1
-            } else {
-                clientChannel2
-            }
-        ).DataReceived += (sender object?, data GeeSsh.Buffer) -> dataCompletion.TrySetResult(data.Copy())
-        await (
-            if fromTarget {
-                clientChannel2
-            } else {
-                clientChannel1
-            }
-        ).SendAsync(testData, CancellationToken.None)
+        (if fromTarget { clientChannel1 } else { clientChannel2 }).DataReceived += (
+            sender object?,
+            data GeeSsh.Buffer
+        ) -> dataCompletion.TrySetResult(data.Copy())
+        await (if fromTarget { clientChannel2 } else { clientChannel1 }).SendAsync(testData, CancellationToken.None)
         var receivedData = await dataCompletion.Task.WithTimeout(PipeTests.Timeout)
         Assert.True(receivedData.Equals(testData))
     }
@@ -99,13 +81,10 @@ open class PipeTests {
         let count = 1000
         let receivedCompletion = TaskCompletionSource[int32]()
         var receivedCount = 0
-        (
-            if fromTarget {
-                clientChannel1
-            } else {
-                clientChannel2
-            }
-        ).DataReceived += (sender object?, data GeeSsh.Buffer) -> {
+        (if fromTarget { clientChannel1 } else { clientChannel2 }).DataReceived += (
+            sender object?,
+            data GeeSsh.Buffer
+        ) -> {
             var data = data
             let expectedData = GeeSsh.Buffer.From(Encoding.UTF8.GetBytes("test:" + receivedCount.ToString()))
             Assert.True(data.Equals(expectedData))
@@ -116,13 +95,10 @@ open class PipeTests {
         }
         for var i = 0; i < count; i++ {
             let testData = GeeSsh.Buffer.From(Encoding.UTF8.GetBytes("test:" + i.ToString()))
-            let _ = (
-                if fromTarget {
-                    clientChannel2
-                } else {
-                    clientChannel1
-                }
-            ).SendAsync(testData, CancellationToken.None)
+            let _ = (if fromTarget { clientChannel2 } else { clientChannel1 }).SendAsync(
+                testData,
+                CancellationToken.None
+            )
         }
         await receivedCompletion.Task.WithTimeout(PipeTests.Timeout)
     }
@@ -143,13 +119,10 @@ open class PipeTests {
         }
         let receivingStream = MemoryStream()
         let receivedCompletion = TaskCompletionSource[[]uint8]()
-        (
-            if fromTarget {
-                clientChannel1
-            } else {
-                clientChannel2
-            }
-        ).DataReceived += (sender object?, data GeeSsh.Buffer) -> {
+        (if fromTarget { clientChannel1 } else { clientChannel2 }).DataReceived += (
+            sender object?,
+            data GeeSsh.Buffer
+        ) -> {
             var data = data
             receivingStream.Write(data.Array, data.Offset, data.Count)
             if receivingStream.Length >= int64(largeDataSize) {
@@ -157,14 +130,9 @@ open class PipeTests {
             }
             (cast[SshChannel](sender)).AdjustWindow(uint32(data.Count))
         }
-        await (
-            if fromTarget {
-                clientChannel2
-            } else {
-                clientChannel1
-            }
-        )
-            .SendAsync(largeData, CancellationToken.None).WithTimeout(PipeTests.Timeout)
+        await (if fromTarget { clientChannel2 } else { clientChannel1 })
+            .SendAsync(largeData, CancellationToken.None)
+            .WithTimeout(PipeTests.Timeout)
         let receivedData = await receivedCompletion.Task.WithTimeout(PipeTests.Timeout)
         Assert.True(GeeSsh.Buffer.From(receivedData).Equals(largeData))
     }
@@ -206,20 +174,13 @@ open class PipeTests {
         await this.ConnectSessions()
         let pipeTask = this.sessionPair1.ServerSession.PipeAsync(this.sessionPair2.ServerSession)
         let closedCompletion = TaskCompletionSource[SshSessionClosedEventArgs]()
-        (
-            if closeTarget {
-                this.sessionPair1.ClientSession
-            } else {
-                this.sessionPair2.ClientSession
-            }
-        ).Closed += (sender object?, e SshSessionClosedEventArgs) -> closedCompletion.TrySetResult(e)
-        await (
-            if closeTarget {
-                this.sessionPair2.ClientSession
-            } else {
-                this.sessionPair1.ClientSession
-            }
-        ).CloseAsync(SshDisconnectReason.ByApplication)
+        (if closeTarget { this.sessionPair1.ClientSession } else { this.sessionPair2.ClientSession }).Closed += (
+            sender object?,
+            e SshSessionClosedEventArgs
+        ) -> closedCompletion.TrySetResult(e)
+        await (if closeTarget { this.sessionPair2.ClientSession } else { this.sessionPair1.ClientSession }).CloseAsync(
+            SshDisconnectReason.ByApplication
+        )
         let closedEvent = await closedCompletion.Task.WithTimeout(PipeTests.Timeout)
         Assert.Equal(SshDisconnectReason.ByApplication, closedEvent.Reason)
         await pipeTask.WithTimeout(PipeTests.Timeout)
@@ -232,20 +193,11 @@ open class PipeTests {
         await this.ConnectSessions()
         let _ = this.sessionPair1.ServerSession.PipeAsync(this.sessionPair2.ServerSession)
         let channelTask = (
-            if fromTarget {
-                this.sessionPair1.ClientSession
-            } else {
-                this.sessionPair2.ClientSession
-            }
+            if fromTarget { this.sessionPair1.ClientSession } else { this.sessionPair2.ClientSession }
         ).AcceptChannelAsync("test")
-        let _ = await (
-            if fromTarget {
-                this.sessionPair2.ClientSession
-            } else {
-                this.sessionPair1.ClientSession
-            }
-        )
-            .OpenChannelAsync("test").WithTimeout(PipeTests.Timeout)
+        let _ = await (if fromTarget { this.sessionPair2.ClientSession } else { this.sessionPair1.ClientSession })
+            .OpenChannelAsync("test")
+            .WithTimeout(PipeTests.Timeout)
         let channel = await channelTask.WithTimeout(PipeTests.Timeout)
         Assert.Equal("test", channel.ChannelType)
     }
@@ -257,36 +209,20 @@ open class PipeTests {
         await this.ConnectSessions()
         let _ = this.sessionPair1.ServerSession.PipeAsync(this.sessionPair2.ServerSession)
         let channelTask = (
-            if fromTarget {
-                this.sessionPair1.ClientSession
-            } else {
-                this.sessionPair2.ClientSession
-            }
+            if fromTarget { this.sessionPair1.ClientSession } else { this.sessionPair2.ClientSession }
         ).AcceptChannelAsync()
         let channelA = await (
-            if fromTarget {
-                this.sessionPair2.ClientSession
-            } else {
-                this.sessionPair1.ClientSession
-            }
+            if fromTarget { this.sessionPair2.ClientSession } else { this.sessionPair1.ClientSession }
         )
-            .OpenChannelAsync().WithTimeout(PipeTests.Timeout)
+            .OpenChannelAsync()
+            .WithTimeout(PipeTests.Timeout)
         let channelB = await channelTask.WithTimeout(PipeTests.Timeout)
         let closedCompletion = TaskCompletionSource[SshChannelClosedEventArgs]()
-        (
-            if fromTarget {
-                channelA
-            } else {
-                channelB
-            }
-        ).Closed += (sender object?, e SshChannelClosedEventArgs) -> closedCompletion.TrySetResult(e)
-        await (
-            if fromTarget {
-                channelB
-            } else {
-                channelA
-            }
-        ).CloseAsync()
+        (if fromTarget { channelA } else { channelB }).Closed += (
+            sender object?,
+            e SshChannelClosedEventArgs
+        ) -> closedCompletion.TrySetResult(e)
+        await (if fromTarget { channelB } else { channelA }).CloseAsync()
         await closedCompletion.Task.WithTimeout(PipeTests.Timeout)
     }
 
@@ -297,20 +233,13 @@ open class PipeTests {
         await this.ConnectSessions()
         let _ = this.sessionPair1.ServerSession.PipeAsync(this.sessionPair2.ServerSession)
         let channelTask = (
-            if fromTarget {
-                this.sessionPair1.ClientSession
-            } else {
-                this.sessionPair2.ClientSession
-            }
+            if fromTarget { this.sessionPair1.ClientSession } else { this.sessionPair2.ClientSession }
         ).AcceptChannelAsync()
         let channelA = await (
-            if fromTarget {
-                this.sessionPair2.ClientSession
-            } else {
-                this.sessionPair1.ClientSession
-            }
+            if fromTarget { this.sessionPair2.ClientSession } else { this.sessionPair1.ClientSession }
         )
-            .OpenChannelAsync().WithTimeout(PipeTests.Timeout)
+            .OpenChannelAsync()
+            .WithTimeout(PipeTests.Timeout)
         let channelB = await channelTask.WithTimeout(PipeTests.Timeout)
         let testData = GeeSsh.Buffer.From(Encoding.UTF8.GetBytes("test"))
         let dataCompletion = TaskCompletionSource[GeeSsh.Buffer]()

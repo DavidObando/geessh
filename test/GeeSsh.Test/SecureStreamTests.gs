@@ -44,11 +44,7 @@ open class SecureStreamTests {
         client.Authenticating += (_ object?, e SshAuthenticatingEventArgs) -> {
             serverAuthenticatingEvent = e
             e.AuthenticationTask = Task.FromResult[ClaimsPrincipal?](
-                if authenticateSuccess {
-                    ClaimsPrincipal()
-                } else {
-                    default(ClaimsPrincipal?)
-                }
+                if authenticateSuccess { ClaimsPrincipal() } else { default(ClaimsPrincipal?) }
             )
             return
         }
@@ -83,11 +79,7 @@ open class SecureStreamTests {
         server.Authenticating += (_ object?, e SshAuthenticatingEventArgs) -> {
             clientAuthenticatingEvent = e
             e.AuthenticationTask = Task.FromResult[ClaimsPrincipal?](
-                if authenticateSuccess {
-                    ClaimsPrincipal()
-                } else {
-                    default(ClaimsPrincipal?)
-                }
+                if authenticateSuccess { ClaimsPrincipal() } else { default(ClaimsPrincipal?) }
             )
             return
         }
@@ -230,11 +222,7 @@ open class SecureStreamTests {
     }
 
     shared {
-        private let Timeout TimeSpan = if Debugger.IsAttached {
-            TimeSpan.FromDays(1)
-        } else {
-            TimeSpan.FromSeconds(10)
-        }
+        private let Timeout TimeSpan = if Debugger.IsAttached { TimeSpan.FromDays(1) } else { TimeSpan.FromSeconds(10) }
 
         private async func ExchangeDataAsync(server SecureStream, client SecureStream) {
             const payloadString = "Hello!"

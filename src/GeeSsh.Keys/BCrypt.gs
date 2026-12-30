@@ -17,13 +17,13 @@ import System.Security.Cryptography
 /// provide the full BCrypt API, only enough to be able to encrypt/decrypt OpenSSH private keys.
 internal class BCrypt {
     // Expanded Blowfish key
-    private var p[]uint32 = Array.Empty[uint32]()
+    private var p []uint32 = Array.Empty[uint32]()
 
-    private var s[]uint32 = Array.Empty[uint32]()
+    private var s []uint32 = Array.Empty[uint32]()
 
     /// Applies the Bcrypt kdf to derive a key and iv from the passphrase,
     /// the key/iv are returned in the output variable.
-    func Pbkdf(password[]uint8, salt[]uint8, rounds int32, output[]uint8) {
+    func Pbkdf(password []uint8, salt []uint8, rounds int32, output []uint8) {
         {
             using let sha512 = SHA512.Create()
             let nblocks = (output.Length + 31) / 32
@@ -60,7 +60,7 @@ internal class BCrypt {
         }
     }
 
-    private func Hash(hpass[]uint8, hsalt[]uint8, output[]uint8) {
+    private func Hash(hpass []uint8, hsalt []uint8, output []uint8) {
         InitializeKey()
         EksKey(hsalt, hpass)
         for var i = 0; i < 64; i++ {
@@ -102,10 +102,10 @@ internal class BCrypt {
 
     /// Key the Blowfish cipher.
     /// @param keyBytes The key byte array.
-    private func Key(keyBytes[]uint8) {
+    private func Key(keyBytes []uint8) {
         var i int32
         var koffp = 0
-        let lr[]uint32 = []uint32{0, 0}
+        let lr []uint32 = []uint32{0, 0}
         let plen = p.Length
         let slen = s.Length
         for i = 0; i < plen; i++ {
@@ -127,11 +127,11 @@ internal class BCrypt {
     /// Adaptable Password Scheme" http://www.openbsd.org/papers/bcrypt-paper.ps.
     /// @param saltBytes Salt byte array.
     /// @param inputBytes Input byte array.
-    private func EksKey(saltBytes[]uint8, inputBytes[]uint8) {
+    private func EksKey(saltBytes []uint8, inputBytes []uint8) {
         var i int32
         var passwordOffset = 0
         var saltOffset = 0
-        let lr[]uint32 = []uint32{0, 0}
+        let lr []uint32 = []uint32{0, 0}
         let plen = p.Length
         let slen = s.Length
         for i = 0; i < plen; i++ {
@@ -156,7 +156,7 @@ internal class BCrypt {
     /// Blowfish encipher a single 64-bit block encoded as two 32-bit halves.
     /// @param blockArray An array containing the two 32-bit half blocks.
     /// @param offset The position in the array of the blocks.
-    private func Encipher(blockArray[]uint32, offset int32) {
+    private func Encipher(blockArray []uint32, offset int32) {
         const blowfishNumRounds = 16
         var block = blockArray[offset] ^ p[0]
         var r = blockArray[offset + 1]
@@ -185,7 +185,7 @@ internal class BCrypt {
         /// @param data The string to extract the data from.
         /// @param offset [in,out] The current offset.
         /// @returns The next word of material from data.
-        private func StreamToWord(data[]uint8, ref offset int32) uint32 {
+        private func StreamToWord(data []uint8, ref offset int32) uint32 {
             var i int32
             var word uint32 = uint32(0)
             for i = 0; i < 4; i++ {
@@ -196,7 +196,7 @@ internal class BCrypt {
         }
 
         // OpenBSD IV: "OxychromaticBlowfishSwatDynamite" in big endian
-        private let OpenBsdIv[]uint32 = []uint32{
+        private let OpenBsdIv []uint32 = []uint32{
             0x4f787963,
             0x68726f6d,
             0x61746963,
@@ -207,7 +207,7 @@ internal class BCrypt {
             0x6d697465
         }
 
-        private let POrig[]uint32 = []uint32{
+        private let POrig []uint32 = []uint32{
             0x243f6a88,
             0x85a308d3U,
             0x13198a2e,
@@ -227,7 +227,7 @@ internal class BCrypt {
             0x9216d5d9U,
             0x8979fb1bU
         }
-        private let SOrig[]uint32 = []uint32{
+        private let SOrig []uint32 = []uint32{
             0xd1310ba6U,
             0x98dfb5acU,
             0x2ffd72db,

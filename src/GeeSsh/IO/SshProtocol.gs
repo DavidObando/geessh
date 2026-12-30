@@ -239,13 +239,7 @@ internal class SshProtocol : IDisposable {
         // So read only the length bytes first, separate from the remaining payload.
         let isLengthEncrypted = !(hmac?.EncryptThenMac == true || hmac?.AuthenticatedEncryption == true)
         let firstBlockSize = uint8(
-            (
-                if !isLengthEncrypted {
-                    int32(PacketLengthSize)
-                } else {
-                    Math.Max(8, encryption?.BlockLength ?? 8)
-                }
-            )
+            (if !isLengthEncrypted { int32(PacketLengthSize) } else { Math.Max(8, encryption?.BlockLength ?? 8) })
         )
         let firstBlock = this.receiveReader.Buffer.Slice(SequenceNumberSize, firstBlockSize)
         if !(await ReadAsync(firstBlock, cancellation).ConfigureAwait(false)) {
@@ -257,7 +251,6 @@ internal class SshProtocol : IDisposable {
                 encryption.Transform(firstBlock, firstBlock)
             } catch (ObjectDisposedException) {
                 return nil // The protocol and algorithms were disposed while receiving.
-
             }
         }
         this.receiveReader.Position = SequenceNumberSize
@@ -303,7 +296,6 @@ internal class SshProtocol : IDisposable {
                     throw SshConnectionException("Invalid MAC", SshDisconnectReason.MacError, ex)
                 } catch (ObjectDisposedException) {
                     return nil // The protocol and algorithms were disposed while receiving.
-
                 }
             }
         }
@@ -439,13 +431,7 @@ internal class SshProtocol : IDisposable {
                 (
                     int32(blockSize) - (
                         (
-                            (
-                                if isLengthEncrypted {
-                                    int32(PacketLengthSize)
-                                } else {
-                                    0
-                                }
-                            ) +
+                            (if isLengthEncrypted { int32(PacketLengthSize) } else { 0 }) +
                                 int32(PaddingLengthSize) +
                                 payload.Count
                         ) % int32(blockSize)
@@ -514,7 +500,6 @@ internal class SshProtocol : IDisposable {
                 }
             } catch (ObjectDisposedException) {
                 return false // The protocol and algorithms were disposed while receiving.
-
             }
             sequencedMessage.SentTime = this.metrics.Time
             if this.IncomingMessagesHaveReconnectInfo {
@@ -559,7 +544,6 @@ internal class SshProtocol : IDisposable {
             }
         } catch (ObjectDisposedException) {
             return false // The protocol and algorithms were disposed while receiving.
-
         }
         return true
     }
@@ -614,7 +598,6 @@ internal class SshProtocol : IDisposable {
         // SemaphoreSlim.Dispose() only disposes it's wait handle, which is not initialized unless its AvailableWaitHandle
         // property is read, which we don't use.
         // this.sessionSemaphore.Dispose();
-
     }
 
     shared {

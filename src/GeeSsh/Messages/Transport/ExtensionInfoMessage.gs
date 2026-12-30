@@ -36,19 +36,15 @@ open class ExtensionInfoMessage : SshMessage {
         if ExtensionInfo == nil {
             return base.ToString()
         }
-        return base.ToString() + '(' + string.Join(
-            "; ",
-            ExtensionInfo!!.Select(
-                (e KeyValuePair[string, string]) -> e.Key +
-                    (
-                    if e.Value.Length > 0 {
-                        '=' + e.Value
-                    } else {
-                        string.Empty
-                    }
+        return base.ToString() +
+            '(' +
+            string.Join(
+                "; ",
+                ExtensionInfo!!.Select(
+                    (e KeyValuePair[string, string]) -> e.Key +
+                        (if e.Value.Length > 0 { '=' + e.Value } else { string.Empty })
                 )
-            )
-        ) +
+            ) +
             ')'
     }
 

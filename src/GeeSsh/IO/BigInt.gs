@@ -33,17 +33,9 @@ struct BigInt : IEquatable[BigInt] {
         get {
             let highByte = this.buffer[0]
             if highByte == uint8(0) {
-                return if this.buffer.Count > 1 {
-                    1
-                } else {
-                    0
-                }
+                return if this.buffer.Count > 1 { 1 } else { 0 }
             } else {
-                return if (int32(highByte) & 0x80) == 0 {
-                    1
-                } else {
-                    -1
-                }
+                return if (int32(highByte) & 0x80) == 0 { 1 } else { -1 }
             }
         }
     }
@@ -55,11 +47,7 @@ struct BigInt : IEquatable[BigInt] {
             throw OverflowException("${"BigInt"} value cannot be converted to a 32-bit signed integer.")
         }
         // Sign-extend from the high bit, then accumulate the big-endian two's complement bytes.
-        var value int32 = if (int32(this.buffer[0]) & 0x80) != 0 {
-            -1
-        } else {
-            0
-        }
+        var value int32 = if (int32(this.buffer[0]) & 0x80) != 0 { -1 } else { 0 }
         for var i = 0; i < this.buffer.Count; i++ {
             value = (value << 8) | int32(this.buffer[i])
         }
@@ -110,7 +98,7 @@ struct BigInt : IEquatable[BigInt] {
     /// @param littleEndian True if the returned bytes should be swapped to
     /// little-endian order.
     /// @remarks The returned array is a copy of the internal bytes, not a reference.
-    func ToByteArray(unsigned bool = false, length int32 = -1, littleEndian bool = false)[]uint8 {
+    func ToByteArray(unsigned bool = false, length int32 = -1, littleEndian bool = false) []uint8 {
         var bytes = this.ToBuffer(unsigned, length)
         // Buffer.ToArray() may return the internal array itself, so always copy.
         let newBytes = bytes.Copy().Array
@@ -189,27 +177,17 @@ struct BigInt : IEquatable[BigInt] {
         /// the high bit of the high byte is the sign bit.
         /// @param littleEndian True if the bytes are in little-endian order
         /// (and therefore need to be swapped).
-        func FromByteArray(bytes[]?uint8, unsigned bool = false, littleEndian bool = false) BigInt {
+        func FromByteArray(bytes []?uint8, unsigned bool = false, littleEndian bool = false) BigInt {
             if bytes == nil {
                 throw ArgumentNullException("bytes")
             } else if bytes.Length == 0 {
                 throw ArgumentException("BigInt byte array length must be greater than zero.", "bytes")
             }
-            let highByte = bytes[
-                if littleEndian {
-                    bytes.Length - 1
-                } else {
-                    0
-                }
-            ]
+            let highByte = bytes[if littleEndian { bytes.Length - 1 } else { 0 }]
             let highBit = (int32(highByte) & 0x80) != 0
-            let prependZeroCount = if unsigned && highBit {
-                1
-            } else {
-                0
-            }
+            let prependZeroCount = if unsigned && highBit { 1 } else { 0 }
             var skipZeroCount = 0
-            var newBytes[]uint8
+            var newBytes []uint8
             if littleEndian {
                 // Skip non-significant zeroes at the big end.
                 for var i = bytes.Length - 1; i > 0 && bytes[i] == uint8(0); i-- {
@@ -230,24 +208,16 @@ struct BigInt : IEquatable[BigInt] {
                 newBytes = [bytes.Length + prependZeroCount - skipZeroCount]uint8
                 Array.Copy(
                     bytes,
-                    if littleEndian {
-                        0
-                    } else {
-                        skipZeroCount
-                    },
+                    if littleEndian { 0 } else { skipZeroCount },
                     newBytes,
-                    if littleEndian {
-                        0
-                    } else {
-                        prependZeroCount
-                    },
+                    if littleEndian { 0 } else { prependZeroCount },
                     bytes.Length - skipZeroCount
                 )
             }
             return BigInt(newBytes)
         }
 
-        private func SwapByteOrder(bytes[]uint8, offset int32 = 0, count int32 = -1) {
+        private func SwapByteOrder(bytes []uint8, offset int32 = 0, count int32 = -1) {
             var count = count
             if count < 0 {
                 count = bytes.Length - offset

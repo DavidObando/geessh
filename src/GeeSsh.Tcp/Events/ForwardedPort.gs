@@ -42,11 +42,7 @@ open class ForwardedPort : IEquatable[ForwardedPort] {
     /// @remarks An arrow shows the direction of connections (channel open requests).
     /// Once connections are opened, data may flow in both directions.
     open override func ToString() string {
-        let arrow = if this.isRemote {
-            "->"
-        } else {
-            "<-"
-        }
+        let arrow = if this.isRemote { "->" } else { "<-" }
         if LocalPort == nil {
             return "$arrow$RemotePort"
         } else if RemotePort == nil {
@@ -82,11 +78,7 @@ open class ForwardedPort : IEquatable[ForwardedPort] {
 }
 
 func (a ForwardedPort?) operator == (b ForwardedPort?) bool {
-    return if object.ReferenceEquals(a, nil) {
-        object.ReferenceEquals(b, nil)
-    } else {
-        a!!.Equals(b)
-    }
+    return if object.ReferenceEquals(a, nil) { object.ReferenceEquals(b, nil) } else { a!!.Equals(b) }
 }
 
 func (a ForwardedPort?) operator != (b ForwardedPort?) bool {

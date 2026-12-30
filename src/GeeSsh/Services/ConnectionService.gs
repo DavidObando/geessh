@@ -66,22 +66,22 @@ internal open class ConnectionService : SshService {
 
     func Close(ex Exception) {
         this.closedException = ex
-        var channels[]SshChannel
-        var channelCompletions[]TaskCompletionSource[SshChannel]
+        var channels []SshChannel
+        var channelCompletions []TaskCompletionSource[SshChannel]
         lock this.lockObject {
             channels = Channels.ToArray()
             channelCompletions = this
                 .pendingChannels
                 .Select((c KeyValuePair[uint32, PendingChannel]) -> c.Value.CompletionSource)
                 .Concat(
-                this.pendingAcceptChannels.SelectMany(
-                    func (pac KeyValuePair[string, IList[TaskCompletionSource[SshChannel]]]) IEnumerable[
-                        TaskCompletionSource[SshChannel]
-                    ] {
-                        return pac.Value
-                    }
+                    this.pendingAcceptChannels.SelectMany(
+                        func(pac KeyValuePair[string, IList[TaskCompletionSource[SshChannel]]]) IEnumerable[
+                            TaskCompletionSource[SshChannel]
+                        ] {
+                            return pac.Value
+                        }
+                    )
                 )
-            )
                 .ToArray()
         }
         for channel in channels {
@@ -94,22 +94,22 @@ internal open class ConnectionService : SshService {
 
     protected open override func Dispose(disposing bool) {
         if disposing {
-            var channels[]SshChannel
-            var channelCompletions[]TaskCompletionSource[SshChannel]
+            var channels []SshChannel
+            var channelCompletions []TaskCompletionSource[SshChannel]
             lock this.lockObject {
                 channels = Channels.ToArray()
                 channelCompletions = this
                     .pendingChannels
                     .Select((c KeyValuePair[uint32, PendingChannel]) -> c.Value.CompletionSource)
                     .Concat(
-                    this.pendingAcceptChannels.SelectMany(
-                        func (pac KeyValuePair[string, IList[TaskCompletionSource[SshChannel]]]) IEnumerable[
-                            TaskCompletionSource[SshChannel]
-                        ] {
-                            return pac.Value
-                        }
+                        this.pendingAcceptChannels.SelectMany(
+                            func(pac KeyValuePair[string, IList[TaskCompletionSource[SshChannel]]]) IEnumerable[
+                                TaskCompletionSource[SshChannel]
+                            ] {
+                                return pac.Value
+                            }
+                        )
                     )
-                )
                     .ToArray()
                 this.disposed = true
             }
@@ -247,40 +247,43 @@ internal open class ConnectionService : SshService {
                 SshTraceEventIds.ChannelOpenFailed,
                 "Channel open request blocked because the session is not yet authenticated."
             )
-            await Session.SendMessageAsync(
-                ChannelOpenFailureMessage{
-                    RecipientChannel: senderChannel,
-                    ReasonCode: SshChannelOpenFailureReason.AdministrativelyProhibited,
-                    Description: "Authenticate before opening channels."
-                },
-                cancellation
-            )
+            await Session
+                .SendMessageAsync(
+                    ChannelOpenFailureMessage{
+                        RecipientChannel: senderChannel,
+                        ReasonCode: SshChannelOpenFailureReason.AdministrativelyProhibited,
+                        Description: "Authenticate before opening channels."
+                    },
+                    cancellation
+                )
                 .ConfigureAwait(false)
             return
         }
         let channelId = uint32(Interlocked.Increment(&this.channelCounter))
         if channelId > uint32(int32.MaxValue) {
             this.channelCounter = int32.MaxValue
-            await Session.SendMessageAsync(
-                ChannelOpenFailureMessage{
-                    RecipientChannel: senderChannel,
-                    ReasonCode: SshChannelOpenFailureReason.ResourceShortage,
-                    Description: "Maximum number of channels reached."
-                },
-                cancellation
-            )
+            await Session
+                .SendMessageAsync(
+                    ChannelOpenFailureMessage{
+                        RecipientChannel: senderChannel,
+                        ReasonCode: SshChannelOpenFailureReason.ResourceShortage,
+                        Description: "Maximum number of channels reached."
+                    },
+                    cancellation
+                )
                 .ConfigureAwait(false)
             return
         }
         if message.ChannelType == nil {
-            await Session.SendMessageAsync(
-                ChannelOpenFailureMessage{
-                    RecipientChannel: senderChannel,
-                    ReasonCode: SshChannelOpenFailureReason.UnknownChannelType,
-                    Description: "Channel type not specified."
-                },
-                cancellation
-            )
+            await Session
+                .SendMessageAsync(
+                    ChannelOpenFailureMessage{
+                        RecipientChannel: senderChannel,
+                        ReasonCode: SshChannelOpenFailureReason.UnknownChannelType,
+                        Description: "Channel type not specified."
+                    },
+                    cancellation
+                )
                 .ConfigureAwait(false)
             return
         }
@@ -482,7 +485,8 @@ internal open class ConnectionService : SshService {
                 SshTraceEventIds.ChannelOpenFailed,
                 "$Session closing channel ${message.RecipientChannel} confirmed after its open was cancelled."
             )
-            await Session.SendMessageAsync(ChannelCloseMessage{RecipientChannel: message.SenderChannel}, cancellation)
+            await Session
+                .SendMessageAsync(ChannelCloseMessage{RecipientChannel: message.SenderChannel}, cancellation)
                 .ConfigureAwait(false)
             return
         }

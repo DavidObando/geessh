@@ -586,7 +586,6 @@ open class PortForwardingService : SshService {
                         ).ConfigureAwait(false)
                     } catch (SocketException) {
                         // The exception is already traced.
-
                     }
                     if localPort != nil {
                         // The chosen local port may be different from the requested port. Use the
@@ -644,11 +643,7 @@ open class PortForwardingService : SshService {
                 localIPAddress,
                 localPort,
                 remoteHost: nil,
-                if remotePort == 0 {
-                    nil
-                } else {
-                    remotePort
-                }
+                if remotePort == 0 { nil } else { remotePort }
             )
             await forwarder.StartForwardingAsync(cancellation).ConfigureAwait(false)
             localPort = forwarder.LocalPort
@@ -781,20 +776,20 @@ open class PortForwardingService : SshService {
                 LocalForwardedPorts.AddChannel(forwardedPort, request.Channel)
             } else {
                 // The forwarding was initiated by the remote session.
-                await RemotePortForwarder.ForwardChannelAsync(
-                    this,
-                    request,
-                    localHost: portForwardMessage.Host,
-                    localPort: int32(portForwardMessage.Port),
-                    remotePort: int32(portForwardMessage.Port),
-                    Session.Trace,
-                    cancellation
-                )
+                await RemotePortForwarder
+                    .ForwardChannelAsync(
+                        this,
+                        request,
+                        localHost: portForwardMessage.Host,
+                        localPort: int32(portForwardMessage.Port),
+                        remotePort: int32(portForwardMessage.Port),
+                        Session.Trace,
+                        cancellation
+                    )
                     .ConfigureAwait(false)
                 // On failure, don't close the channel here: it is not yet open, so CloseAsync
                 // would wait forever for sending to be enabled. The connection service sends
                 // the open-failure message and disposes the channel.
-
             }
         }
     }

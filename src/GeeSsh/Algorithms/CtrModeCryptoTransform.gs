@@ -18,8 +18,8 @@ import System.Security.Cryptography
 // message integrity check like HMAC, which is part of the SSH protocol.
 open class CtrModeCryptoTransform : ICryptoTransform {
     private let transform ICryptoTransform
-    private let iv[]uint8
-    private let block[]uint8
+    private let iv []uint8
+    private let block []uint8
 
     init(algorithm SymmetricAlgorithm?, key GeeSsh.Buffer, iv GeeSsh.Buffer) {
         var key = key
@@ -49,10 +49,10 @@ open class CtrModeCryptoTransform : ICryptoTransform {
     }
 
     func TransformBlock(
-        inputBuffer[]?uint8,
+        inputBuffer []?uint8,
         inputOffset int32,
         inputCount int32,
-        outputBuffer[]?uint8,
+        outputBuffer []?uint8,
         outputOffset int32
     ) int32 {
         if inputBuffer == nil {
@@ -83,10 +83,10 @@ open class CtrModeCryptoTransform : ICryptoTransform {
     }
 
     private func (ICryptoTransform) TransformFinalBlock(
-        inputBuffer[]uint8,
+        inputBuffer []uint8,
         inputOffset int32,
         inputCount int32
-    )[]uint8 {
+    ) []uint8 {
         // This method is not called anywhere by SSH code.
         throw NotImplementedException()
     }

@@ -22,22 +22,9 @@ internal open class SessionSetupBenchmark : Benchmark {
     private let client SshClient
 
     init(withLatency bool) : base(
-        "Session setup" +
-            (
-            if withLatency {
-                " with latency"
-            } else {
-                ""
-            }
-        ),
+        "Session setup" + (if withLatency { " with latency" } else { "" }),
         "session-setup",
-        Dictionary[string, string]{
-            "latency": if withLatency {
-                "100"
-            } else {
-                "0"
-            }
-        }
+        Dictionary[string, string]{"latency": if withLatency { "100" } else { "0" }}
     ) {
         HigherIsBetter[ConnectTimeMeasurement] = false
         HigherIsBetter[EncryptTimeMeasurement] = false
@@ -150,11 +137,7 @@ internal open class SessionSetupBenchmark : Benchmark {
 
         protected open override async func AcceptConnectionAsync(listener TcpListener) Stream? {
             let stream Stream? = await base.AcceptConnectionAsync(listener)
-            return if stream == nil {
-                default(SlowStream?)
-            } else {
-                SlowStream(stream, SessionSetupBenchmark.latency)
-            }
+            return if stream == nil { default(SlowStream?) } else { SlowStream(stream, SessionSetupBenchmark.latency) }
         }
     }
 

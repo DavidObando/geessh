@@ -172,7 +172,6 @@ internal open class KeyExchangeInitSerializationBenchmark : Benchmark {
             reader.ReadList(Encoding.ASCII) // languages s-to-c
             reader.ReadBoolean() // first_kex_packet_follows
             reader.ReadUInt32() // reserved
-
         }
         stopwatch.Stop()
         AddMeasurement(RoundTripTimeMeasurement, stopwatch.Elapsed.TotalMilliseconds / float64(Iterations))
@@ -224,7 +223,7 @@ internal open class KeyExchangeInitSerializationBenchmark : Benchmark {
         private const RoundTripTimeMeasurement string = "Round-trip time (ms)"
 
         // Realistic algorithm lists matching SSH defaults
-        private let KexAlgorithms[]string = []string{
+        private let KexAlgorithms []string = []string{
             "ecdh-sha2-nistp256",
             "ecdh-sha2-nistp384",
             "ecdh-sha2-nistp521",
@@ -232,21 +231,21 @@ internal open class KeyExchangeInitSerializationBenchmark : Benchmark {
             "diffie-hellman-group16-sha512"
         }
 
-        private let HostKeyAlgorithms[]string = []string{
+        private let HostKeyAlgorithms []string = []string{
             "rsa-sha2-256",
             "rsa-sha2-512",
             "ecdsa-sha2-nistp256",
             "ecdsa-sha2-nistp384",
             "ecdsa-sha2-nistp521"
         }
-        private let EncryptionAlgorithms[]string = []string{"aes256-gcm@openssh.com", "aes256-cbc", "aes256-ctr"}
-        private let MacAlgorithms[]string = []string{
+        private let EncryptionAlgorithms []string = []string{"aes256-gcm@openssh.com", "aes256-cbc", "aes256-ctr"}
+        private let MacAlgorithms []string = []string{
             "hmac-sha2-256",
             "hmac-sha2-512",
             "hmac-sha2-256-etm@openssh.com",
             "hmac-sha2-512-etm@openssh.com"
         }
-        private let CompressionAlgorithms[]string = []string{"none"}
+        private let CompressionAlgorithms []string = []string{"none"}
     }
 }
 

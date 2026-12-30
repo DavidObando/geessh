@@ -59,11 +59,7 @@ internal open class EncryptionBenchmark : Benchmark {
             let seconds = stopwatch.Elapsed.TotalSeconds
             AddMeasurement(
                 ThroughputMeasurement,
-                if seconds > float64(0.0) {
-                    megabytes / seconds
-                } else {
-                    float64(0.0)
-                }
+                if seconds > float64(0.0) { megabytes / seconds } else { float64(0.0) }
             )
         }
         return Task.CompletedTask

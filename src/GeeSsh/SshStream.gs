@@ -71,10 +71,9 @@ open class SshStream : Stream {
         // It could be possible to wait for the channel sending window to fully open.
         // That would indicate the other side has read all the sent bytes... but it
         // would be a very extreme interpretation of "flush".
-
     }
 
-    open override func Read(buffer[]?uint8, offset int32, count int32) int32 {
+    open override func Read(buffer []?uint8, offset int32, count int32) int32 {
         if buffer == nil {
             throw ArgumentNullException("buffer")
         }
@@ -90,7 +89,7 @@ open class SshStream : Stream {
     }
 
     open override async func ReadAsync(
-        buffer[]?uint8,
+        buffer []?uint8,
         offset int32,
         count int32,
         cancellation CancellationToken
@@ -131,7 +130,7 @@ open class SshStream : Stream {
         this.readBufferOffset = 0
     }
 
-    private func ReadFromBuffer(buffer[]uint8, offset int32, count int32) int32 {
+    private func ReadFromBuffer(buffer []uint8, offset int32, count int32) int32 {
         let available = this.readBuffer.Count - this.readBufferOffset
         if count >= available {
             // Fully consume the read buffer.
@@ -146,7 +145,7 @@ open class SshStream : Stream {
         }
     }
 
-    open override func Write(buffer[]?uint8, offset int32, count int32) {
+    open override func Write(buffer []?uint8, offset int32, count int32) {
         if buffer == nil {
             throw ArgumentNullException("buffer")
         }
@@ -160,7 +159,7 @@ open class SshStream : Stream {
         sendTask.Wait()
     }
 
-    open override async func WriteAsync(buffer[]?uint8, offset int32, count int32, cancellation CancellationToken) {
+    open override async func WriteAsync(buffer []?uint8, offset int32, count int32, cancellation CancellationToken) {
         if buffer == nil {
             throw ArgumentNullException("buffer")
         }
