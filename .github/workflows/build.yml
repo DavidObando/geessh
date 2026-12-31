@@ -170,6 +170,34 @@ jobs:
       - name: Run the trimmed smoke test
         run: ./out/smoke/trimmed/GeeSsh.AotSmoke
 
+      # The benchmark's --json output uses a source-generated JsonSerializerContext, so it must publish
+      # and run under NativeAOT without reflection-based serialization.
+      - name: Publish the benchmark with NativeAOT
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet publish bench/GeeSsh.Benchmark/GeeSsh.Benchmark.gsproj -c Release -r linux-x64 \
+            -p:PublishAot=true -o out/bench/aot 2>&1 | tee out/bench-aot-publish.log
+          if grep -E "(warning|error) IL[0-9]{4}|Trim analysis|AOT analysis|ILC: (warning|error)" out/bench-aot-publish.log; then
+            echo "error: the benchmark NativeAOT publish reported trim or AOT diagnostics" >&2
+            exit 1
+          fi
+
+      - name: Run the NativeAOT benchmark with --json
+        shell: bash
+        run: |
+          ./out/bench/aot/GeeSsh.Benchmark session 1 --json=out/bench/results.json
+          python3 - out/bench/results.json <<'EOF'
+          import json, sys
+          result = json.load(open(sys.argv[1]))
+          assert set(result["metadata"]) == {"platform", "platformVersion", "os", "timestamp", "runCount", "gitCommit"}, result["metadata"]
+          assert result["metadata"]["runCount"] == 1
+          suite = result["suites"][0]
+          assert suite["category"] == "session-setup" and suite["metrics"], suite
+          assert all(len(m["values"]) == 1 and "higherIsBetter" in m for m in suite["metrics"]), suite["metrics"]
+          EOF
+
   publish-verify:
     needs: [build, aot]
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' && needs.aot.result == 'success' }}

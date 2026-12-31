@@ -7,6 +7,9 @@
 		<StartupObject>GeeSsh.Benchmark.Benchmark</StartupObject>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<_EnableMacOSCodeSign>false</_EnableMacOSCodeSign>
+		<!-- Report trim and AOT issues at build time; the benchmark is published with NativeAOT in CI. -->
+		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+		<EnableAotAnalyzer>true</EnableAotAnalyzer>
 	</PropertyGroup>
 
 	<ItemGroup>
