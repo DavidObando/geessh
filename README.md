@@ -30,6 +30,7 @@ migration tool, followed by manual fixes where the translation needed help.
 | [`src/GeeSsh.Keys`](src/GeeSsh.Keys) | SSH public/private key import/export |
 | [`src/GeeSsh.Tcp`](src/GeeSsh.Tcp) | SSH TCP connections and port forwarding |
 | [`test/GeeSsh.Test`](test/GeeSsh.Test) | xUnit tests |
+| [`test/GeeSsh.AotSmoke`](test/GeeSsh.AotSmoke) | C# NativeAOT and trimming smoke test (built only in CI's AOT job) |
 | [`bench/GeeSsh.Benchmark`](bench/GeeSsh.Benchmark) | Benchmarks |
 
 ## Requirements
@@ -46,6 +47,29 @@ dotnet test test/GeeSsh.Test/GeeSsh.Test.gsproj -c Release
 
 Some interop tests launch the OpenSSH `ssh`/`sshd` executables and are skipped when they
 are not available.
+
+## Trimming and NativeAOT
+
+`GeeSsh`, `GeeSsh.Keys`, and `GeeSsh.Tcp` are trim-safe and NativeAOT-compatible
+(`IsAotCompatible`). Apps that use them can publish with `PublishTrimmed` or `PublishAot`
+without trim or AOT warnings from the libraries.
+
+Register custom messages and services with `SshSessionConfiguration.AddMessage` and
+`SshSessionConfiguration.AddService`. Adding types directly to the `Messages`,
+`ContextualMessages`, or `Services` dictionaries still works in apps that are not trimmed, but
+is not supported in trimmed or NativeAOT apps, because the trimmer cannot keep those types'
+constructors.
+
+To check it locally, publish and run the smoke test:
+
+```sh
+dotnet publish test/GeeSsh.AotSmoke -c Release -r <rid> -p:PublishAot=true -o out/smoke/aot
+./out/smoke/aot/GeeSsh.AotSmoke
+```
+
+NativeAOT publishing on macOS with a Homebrew .NET may need `LIBRARY_PATH` to include the
+Homebrew `openssl@3`, `brotli`, and `zstd` lib directories, for example
+`LIBRARY_PATH="$(brew --prefix openssl@3)/lib:$(brew --prefix brotli)/lib:$(brew --prefix zstd)/lib"`.
 
 ## Releases
 

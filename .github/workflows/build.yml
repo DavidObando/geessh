@@ -112,9 +112,67 @@ jobs:
           name: nuget-packages
           path: out/pkg/*nupkg
 
+  aot:
+    name: NativeAOT and trimming (ubuntu-latest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Nerdbank.GitVersioning needs the git history.
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Install NativeAOT prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev
+
+      - name: Restore
+        run: dotnet restore test/GeeSsh.AotSmoke/GeeSsh.AotSmoke.csproj -r linux-x64
+
+      # The smoke app roots GeeSsh, GeeSsh.Keys and GeeSsh.Tcp and treats IL2xxx/IL3xxx as errors.
+      # The log check below also fails the job on any trim, AOT or single-file warning that slips through.
+      - name: Publish with NativeAOT
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet publish test/GeeSsh.AotSmoke/GeeSsh.AotSmoke.csproj -c Release -r linux-x64 \
+            -p:PublishAot=true -o out/smoke/aot 2>&1 | tee out/aot-publish.log
+          if grep -E "(warning|error) IL[0-9]{4}|Trim analysis|AOT analysis|ILC: (warning|error)" out/aot-publish.log; then
+            echo "error: the NativeAOT publish reported trim or AOT diagnostics" >&2
+            exit 1
+          fi
+
+      - name: Run the NativeAOT smoke test
+        run: ./out/smoke/aot/GeeSsh.AotSmoke
+
+      # A trimmed (non-AOT) publish runs ILLink with the library PDBs present (DavidObando/gsharp#7141).
+      - name: Publish trimmed
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet publish test/GeeSsh.AotSmoke/GeeSsh.AotSmoke.csproj -c Release -r linux-x64 \
+            -p:PublishTrimmed=true -o out/smoke/trimmed 2>&1 | tee out/trimmed-publish.log
+          if grep -E "(warning|error) IL[0-9]{4}|Trim analysis|AOT analysis" out/trimmed-publish.log; then
+            echo "error: the trimmed publish reported trim diagnostics" >&2
+            exit 1
+          fi
+          for pdb in GeeSsh GeeSsh.Keys GeeSsh.Tcp; do
+            test -f "out/smoke/trimmed/$pdb.pdb" || { echo "error: $pdb.pdb is missing from the trimmed publish" >&2; exit 1; }
+          done
+
+      - name: Run the trimmed smoke test
+        run: ./out/smoke/trimmed/GeeSsh.AotSmoke
+
   publish-verify:
-    needs: [build]
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' }}
+    needs: [build, aot]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' && needs.aot.result == 'success' }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.verify.outputs.version }}

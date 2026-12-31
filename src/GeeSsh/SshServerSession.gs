@@ -76,7 +76,7 @@ open class SshServerSession : SshSession {
     }
 
     /// Handles an incoming message. Can be overridden by subclasses to handle additional
-    /// message types that are registered via (cref:SshSessionConfiguration.Messages).
+    /// message types that are registered via (cref:SshSessionConfiguration.AddMessage).
     protected open override func HandleMessageAsync(message SshMessage, cancellation CancellationToken) Task {
         return switch message {
             case m is ServiceRequestMessage: HandleMessageAsync(m, cancellation)
