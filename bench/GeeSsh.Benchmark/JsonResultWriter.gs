@@ -7,7 +7,6 @@ import System.IO
 import System.Linq
 import System.Runtime.InteropServices
 import System.Text.Json
-import System.Text.Json.Serialization
 
 internal class JsonResultWriter {
     private let suites List[SuiteResult] = List[SuiteResult]()
@@ -61,12 +60,7 @@ internal class JsonResultWriter {
             },
             Suites: suites.ToArray()
         }
-        let options = JsonSerializerOptions{
-            WriteIndented: true,
-            PropertyNamingPolicy: JsonNamingPolicy.CamelCase,
-            DefaultIgnoreCondition: JsonIgnoreCondition.WhenWritingNull
-        }
-        let json = JsonSerializer.Serialize(result, options)
+        let json = JsonSerializer.Serialize(result, BenchmarkJsonContext.Default.ResultFile)
         let dir string? = Path.GetDirectoryName(path)
         if !string.IsNullOrEmpty(dir) {
             Directory.CreateDirectory(dir)
@@ -74,12 +68,12 @@ internal class JsonResultWriter {
         File.WriteAllText(path!!, json)
     }
 
-    private class ResultFile {
+    internal class ResultFile {
         prop Metadata MetadataResult
         prop Suites []SuiteResult
     }
 
-    private class MetadataResult {
+    internal class MetadataResult {
         prop Platform string
         prop PlatformVersion string
         prop Os string
@@ -88,7 +82,7 @@ internal class JsonResultWriter {
         prop GitCommit string
     }
 
-    private class SuiteResult {
+    internal class SuiteResult {
         prop Category string
         prop Name string
         prop Tags Dictionary[string, string]
@@ -101,7 +95,7 @@ internal class JsonResultWriter {
         prop Error string
     }
 
-    private class MetricResult {
+    internal class MetricResult {
         prop Name string
         prop Unit string
         prop Values []float64
