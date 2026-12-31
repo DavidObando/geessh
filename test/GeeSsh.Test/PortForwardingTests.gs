@@ -623,16 +623,24 @@ open class PortForwardingTests : IDisposable {
             }
         }
         let localClient = TcpClient()
-        await localClient.ConnectAsync(IPAddress.Loopback, TestPort1)
-        let localStream = localClient.GetStream()
+        // The forwarder can reset the rejected connection before ConnectAsync completes.
+        var connectionReset = false
+        try {
+            await localClient.ConnectAsync(IPAddress.Loopback, TestPort1)
+        } catch (ex SocketException) when ex.SocketErrorCode == SocketError.ConnectionReset {
+            connectionReset = true
+        }
         await TestTaskExtensions.WaitUntil(() -> forwardingChannel != nil)
-        let ioex = await Assert.ThrowsAsync[IOException](
-            async () -> {
-                let buffer = [1]uint8
-                let _ = await localStream.ReadAsync(buffer, 0, buffer.Length)
-            }
-        )
-        Assert.IsType[SocketException](ioex.InnerException)
+        if !connectionReset {
+            let localStream = localClient.GetStream()
+            let ioex = await Assert.ThrowsAsync[IOException](
+                async () -> {
+                    let buffer = [1]uint8
+                    let _ = await localStream.ReadAsync(buffer, 0, buffer.Length)
+                }
+            )
+            Assert.IsType[SocketException](ioex.InnerException)
+        }
         // The channel will be closed asynchronously.
         await TestTaskExtensions.WaitUntil(() -> forwardingChannel!!.IsClosed).WithTimeout(PortForwardingTests.Timeout)
     }
