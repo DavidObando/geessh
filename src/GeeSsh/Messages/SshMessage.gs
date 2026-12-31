@@ -4,6 +4,7 @@ import GeeSsh
 import GeeSsh.IO
 import System
 import System.Diagnostics
+import System.Diagnostics.CodeAnalysis
 
 @DebuggerDisplay("{ToString(),nq}")
 abstract class SshMessage {
@@ -73,17 +74,42 @@ abstract class SshMessage {
     shared {
         /// Tries to create a message with the given message type code and optional context.
         /// @returns The constructed message object, or null if not a known message type.
+        /// @remarks Built-in messages and messages added with
+        /// (cref:SshSessionConfiguration.AddMessage) are created without reflection over the
+        /// message type. Applications that enable member-level trimming or NativeAOT must use
+        /// (cref:SshSessionConfiguration.AddMessage) to add messages; a message type that is added
+        /// directly to (cref:SshSessionConfiguration.Messages) or
+        /// (cref:SshSessionConfiguration.ContextualMessages) is created with reflection, which a
+        /// trimmed application may not support.
         func TryCreate(config SshSessionConfiguration?, messageType uint8, messageContext string?) SshMessage? {
             if config == nil {
                 throw ArgumentNullException("config")
             }
             if config.Messages.TryGetValue(messageType, out var type) {
-                return cast[SshMessage](Activator.CreateInstance(type)!!)
+                return Create(config, type)
             } else if messageContext != nil &&
                 config.ContextualMessages.TryGetValue((messageType, messageContext), out type) {
-                return cast[SshMessage](Activator.CreateInstance(type)!!)
+                return Create(config, type)
             }
             return nil
+        }
+
+        private func Create(config SshSessionConfiguration, type Type) SshMessage {
+            if let factory = config.GetMessageFactory(type) {
+                return factory()
+            }
+            return CreateUnregistered(type)
+        }
+
+        /// Creates a message whose type was added directly to the configuration's message
+        /// dictionaries instead of with (cref:SshSessionConfiguration.AddMessage).
+        @UnconditionalSuppressMessage(
+            "Trimming",
+            "IL2067:DynamicallyAccessedMembers",
+            Justification = "Only reached for message types added directly to SshSessionConfiguration.Messages or ContextualMessages. Built-in messages and messages added with AddMessage use factories. Trimmed and NativeAOT applications must use AddMessage, as documented."
+        )
+        private func CreateUnregistered(type Type) SshMessage {
+            return cast[SshMessage](Activator.CreateInstance(type)!!)
         }
     }
 }

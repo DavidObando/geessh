@@ -9,6 +9,7 @@ import System.Collections.Generic
 import System.Collections.ObjectModel
 import System.Diagnostics.CodeAnalysis
 import System.Linq
+import System.Reflection
 
 /// Specifies the sets of algorithms and other configuration for an SSH session.
 /// @remarks Each collection of algorithms is in order of preference. Server and client
@@ -18,6 +19,12 @@ open class SshSessionConfiguration {
     private var enableKeyExchangeGuess bool
     private var maxClientAuthenticationAttempts int32 = 5
     private var keepAliveTimeoutInSeconds int32
+
+    // Message factories and service constructors are looked up when a type is registered, while
+    // the type's trimming annotations are still in scope. Message creation and service activation
+    // then use them instead of reflecting over a type read from the public dictionaries.
+    private let messageFactories Dictionary[Type, Func[SshMessage]] = Dictionary[Type, Func[SshMessage]](capacity: 40)
+    private let serviceConstructors Dictionary[Type, []ConstructorInfo] = Dictionary[Type, []ConstructorInfo]()
 
     init(useSecurity bool = true, enableCompression bool = false, enableReconnect bool = false) {
         ProtocolExtensions = SortedSet[string]()
@@ -78,48 +85,96 @@ open class SshSessionConfiguration {
 
     private func RegisterMessages() {
         // Adding these messages by number avoids use of reflection to retrieve the message number
-        // from each type's [SssMessage] attribute. Message subclasses that do not have distinct
-        // message numbers are not registered here.
-        AddMessage(typeof(DisconnectMessage), DisconnectMessage.MessageNumber)
-        AddMessage(typeof(IgnoreMessage), IgnoreMessage.MessageNumber)
-        AddMessage(typeof(UnimplementedMessage), UnimplementedMessage.MessageNumber)
-        AddMessage(typeof(DebugMessage), DebugMessage.MessageNumber)
-        AddMessage(typeof(ServiceRequestMessage), ServiceRequestMessage.MessageNumber)
-        AddMessage(typeof(ServiceAcceptMessage), ServiceAcceptMessage.MessageNumber)
-        AddMessage(typeof(ExtensionInfoMessage), ExtensionInfoMessage.MessageNumber)
-        AddMessage(typeof(KeyExchangeInitMessage), KeyExchangeInitMessage.MessageNumber)
-        AddMessage(typeof(NewKeysMessage), NewKeysMessage.MessageNumber)
-        AddMessage(typeof(KeyExchangeDhInitMessage), KeyExchangeDhInitMessage.MessageNumber)
-        AddMessage(typeof(KeyExchangeDhReplyMessage), KeyExchangeDhReplyMessage.MessageNumber)
-        AddMessage(typeof(AuthenticationRequestMessage), AuthenticationRequestMessage.MessageNumber)
-        AddMessage(typeof(AuthenticationFailureMessage), AuthenticationFailureMessage.MessageNumber)
-        AddMessage(typeof(AuthenticationSuccessMessage), AuthenticationSuccessMessage.MessageNumber)
+        // from each type's [SshMessage] attribute, and the factories construct them without
+        // reflection. Message subclasses that do not have distinct message numbers are not
+        // registered here.
+        AddMessage(typeof(DisconnectMessage), DisconnectMessage.MessageNumber, () -> DisconnectMessage())
+        AddMessage(typeof(IgnoreMessage), IgnoreMessage.MessageNumber, () -> IgnoreMessage())
+        AddMessage(typeof(UnimplementedMessage), UnimplementedMessage.MessageNumber, () -> UnimplementedMessage())
+        AddMessage(typeof(DebugMessage), DebugMessage.MessageNumber, () -> DebugMessage())
+        AddMessage(typeof(ServiceRequestMessage), ServiceRequestMessage.MessageNumber, () -> ServiceRequestMessage())
+        AddMessage(typeof(ServiceAcceptMessage), ServiceAcceptMessage.MessageNumber, () -> ServiceAcceptMessage())
+        AddMessage(typeof(ExtensionInfoMessage), ExtensionInfoMessage.MessageNumber, () -> ExtensionInfoMessage())
+        AddMessage(typeof(KeyExchangeInitMessage), KeyExchangeInitMessage.MessageNumber, () -> KeyExchangeInitMessage())
+        AddMessage(typeof(NewKeysMessage), NewKeysMessage.MessageNumber, () -> NewKeysMessage())
+        AddMessage(
+            typeof(KeyExchangeDhInitMessage),
+            KeyExchangeDhInitMessage.MessageNumber,
+            () -> KeyExchangeDhInitMessage()
+        )
+        AddMessage(
+            typeof(KeyExchangeDhReplyMessage),
+            KeyExchangeDhReplyMessage.MessageNumber,
+            () -> KeyExchangeDhReplyMessage()
+        )
+        AddMessage(
+            typeof(AuthenticationRequestMessage),
+            AuthenticationRequestMessage.MessageNumber,
+            () -> AuthenticationRequestMessage()
+        )
+        AddMessage(
+            typeof(AuthenticationFailureMessage),
+            AuthenticationFailureMessage.MessageNumber,
+            () -> AuthenticationFailureMessage()
+        )
+        AddMessage(
+            typeof(AuthenticationSuccessMessage),
+            AuthenticationSuccessMessage.MessageNumber,
+            () -> AuthenticationSuccessMessage()
+        )
         // Some authentication message numbers (60-69) may be re-used for different message types
         // depending on the current authentication context.
-        AddMessage(typeof(PublicKeyOkMessage), PublicKeyOkMessage.MessageNumber, AuthMethods.PublicKey)
+        AddMessage(
+            typeof(PublicKeyOkMessage),
+            PublicKeyOkMessage.MessageNumber,
+            AuthMethods.PublicKey,
+            () -> PublicKeyOkMessage()
+        )
         AddMessage(
             typeof(AuthenticationInfoRequestMessage),
             AuthenticationInfoRequestMessage.MessageNumber,
-            AuthMethods.KeyboardInteractive
+            AuthMethods.KeyboardInteractive,
+            () -> AuthenticationInfoRequestMessage()
         )
         AddMessage(
             typeof(AuthenticationInfoResponseMessage),
             AuthenticationInfoResponseMessage.MessageNumber,
-            AuthMethods.KeyboardInteractive
+            AuthMethods.KeyboardInteractive,
+            () -> AuthenticationInfoResponseMessage()
         )
-        AddMessage(typeof(SessionRequestMessage), SessionRequestMessage.MessageNumber)
-        AddMessage(typeof(SessionRequestSuccessMessage), SessionRequestSuccessMessage.MessageNumber)
-        AddMessage(typeof(SessionRequestFailureMessage), SessionRequestFailureMessage.MessageNumber)
-        AddMessage(typeof(ChannelOpenMessage), ChannelOpenMessage.MessageNumber)
-        AddMessage(typeof(ChannelOpenConfirmationMessage), ChannelOpenConfirmationMessage.MessageNumber)
-        AddMessage(typeof(ChannelOpenFailureMessage), ChannelOpenFailureMessage.MessageNumber)
-        AddMessage(typeof(ChannelWindowAdjustMessage), ChannelWindowAdjustMessage.MessageNumber)
-        AddMessage(typeof(ChannelDataMessage), ChannelDataMessage.MessageNumber)
-        AddMessage(typeof(ChannelEofMessage), ChannelEofMessage.MessageNumber)
-        AddMessage(typeof(ChannelCloseMessage), ChannelCloseMessage.MessageNumber)
-        AddMessage(typeof(ChannelRequestMessage), ChannelRequestMessage.MessageNumber)
-        AddMessage(typeof(ChannelSuccessMessage), ChannelSuccessMessage.MessageNumber)
-        AddMessage(typeof(ChannelFailureMessage), ChannelFailureMessage.MessageNumber)
+        AddMessage(typeof(SessionRequestMessage), SessionRequestMessage.MessageNumber, () -> SessionRequestMessage())
+        AddMessage(
+            typeof(SessionRequestSuccessMessage),
+            SessionRequestSuccessMessage.MessageNumber,
+            () -> SessionRequestSuccessMessage()
+        )
+        AddMessage(
+            typeof(SessionRequestFailureMessage),
+            SessionRequestFailureMessage.MessageNumber,
+            () -> SessionRequestFailureMessage()
+        )
+        AddMessage(typeof(ChannelOpenMessage), ChannelOpenMessage.MessageNumber, () -> ChannelOpenMessage())
+        AddMessage(
+            typeof(ChannelOpenConfirmationMessage),
+            ChannelOpenConfirmationMessage.MessageNumber,
+            () -> ChannelOpenConfirmationMessage()
+        )
+        AddMessage(
+            typeof(ChannelOpenFailureMessage),
+            ChannelOpenFailureMessage.MessageNumber,
+            () -> ChannelOpenFailureMessage()
+        )
+        AddMessage(
+            typeof(ChannelWindowAdjustMessage),
+            ChannelWindowAdjustMessage.MessageNumber,
+            () -> ChannelWindowAdjustMessage()
+        )
+        AddMessage(typeof(ChannelDataMessage), ChannelDataMessage.MessageNumber, () -> ChannelDataMessage())
+        AddMessage(typeof(ChannelEofMessage), ChannelEofMessage.MessageNumber, () -> ChannelEofMessage())
+        AddMessage(typeof(ChannelCloseMessage), ChannelCloseMessage.MessageNumber, () -> ChannelCloseMessage())
+        AddMessage(typeof(ChannelRequestMessage), ChannelRequestMessage.MessageNumber, () -> ChannelRequestMessage())
+        AddMessage(typeof(ChannelSuccessMessage), ChannelSuccessMessage.MessageNumber, () -> ChannelSuccessMessage())
+        AddMessage(typeof(ChannelFailureMessage), ChannelFailureMessage.MessageNumber, () -> ChannelFailureMessage())
     }
 
     /// Locks this configuration instance to prevent further modifications.
@@ -170,8 +225,9 @@ open class SshSessionConfiguration {
     /// constructor does not accept a configuration parameter.
     ///
     ///
-    /// Applications that enable member-level trimming must call (cref:AddService) instead
-    /// of adding directly to this dictionary.
+    /// Applications that enable member-level trimming or NativeAOT must call (cref:AddService)
+    /// instead of adding directly to this dictionary. A service type that is added directly is
+    /// activated with reflection, which a trimmed application may not support.
     prop Services IDictionary[Type, object?] {
         get;
         private set;
@@ -184,8 +240,8 @@ open class SshSessionConfiguration {
     /// @param serviceConfig Configuration object passed to the service constructor on
     /// activation; must match the type of the service constructor's configuration parameter, or
     /// must be null if the service constructor does not accept a configuration parameter.
-    /// @remarks Applications that enable member-level trimming must use this method to add services
-    /// instead of adding directly to the (cref:Services) dictionary.
+    /// @remarks Applications that enable member-level trimming or NativeAOT must use this method to
+    /// add services instead of adding directly to the (cref:Services) dictionary.
     func AddService(
         @DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors) serviceType Type?,
         serviceConfig object? = nil
@@ -197,6 +253,13 @@ open class SshSessionConfiguration {
             throw ArgumentException("Service type must be a subclass of SshService.", "serviceType")
         }
         Services.Add(serviceType, serviceConfig)
+        this.serviceConstructors[serviceType] = SshService.GetActivationConstructors(serviceType)
+    }
+
+    /// Gets the activation constructors that were found when a service type was added with
+    /// (cref:AddService).
+    internal func TryGetServiceConstructors(serviceType Type, out constructors []ConstructorInfo) bool {
+        return this.serviceConstructors.TryGetValue(serviceType, out constructors)
     }
 
     /// Gets the list of enabled authentication methods.
@@ -216,6 +279,11 @@ open class SshSessionConfiguration {
     ///
     /// Message subclasses that do not have a distinct message type from their base class
     /// must not be included in this dictionary.
+    ///
+    ///
+    /// Applications that enable member-level trimming or NativeAOT must call (cref:AddMessage)
+    /// instead of adding directly to this dictionary. A message type that is added directly is
+    /// created with reflection, which a trimmed application may not support.
     prop Messages IDictionary[uint8, Type] {
         get;
     }
@@ -223,6 +291,12 @@ open class SshSessionConfiguration {
     /// Gets a dictionary that maps from message number and context tuples to message types.
     /// @remarks Services like (cref:AuthenticationService) may set the current message context
     /// to disambiguate when the same message number may be re-used in different contexts.
+    ///
+    ///
+    /// Applications that enable member-level trimming or NativeAOT must call
+    /// (cref:AddMessage(Type,string)) instead of adding directly to this dictionary. A message type
+    /// that is added directly is created with reflection, which a trimmed application may not
+    /// support.
     prop ContextualMessages IDictionary[(MessageType uint8, MessageContext string), Type] {
         get;
     }
@@ -231,7 +305,71 @@ open class SshSessionConfiguration {
     /// @param messageType Message type that extends (cref:SshMessage).
     /// @remarks The message type must be decorated with a (cref:SshMessageAttribute) that
     /// specifies the message number.
+    ///
+    /// Applications that enable member-level trimming or NativeAOT must use this method to add
+    /// messages instead of adding directly to the (cref:Messages) dictionary.
     func AddMessage(@DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors) messageType Type?) {
+        let messageNumber = GetMessageNumber(messageType)
+        Messages.Add(messageNumber, messageType!!)
+        AddMessageFactory(messageType!!)
+    }
+
+    /// Adds a message to the configuration, for a message number that may be re-used for different
+    /// message types depending on the current message context.
+    /// @param messageType Message type that extends (cref:SshMessage).
+    /// @param messageContext Message context in which the message number maps to the message type,
+    /// for example an authentication method name.
+    /// @remarks The message type must be decorated with a (cref:SshMessageAttribute) that
+    /// specifies the message number.
+    ///
+    /// Applications that enable member-level trimming or NativeAOT must use this method to add
+    /// contextual messages instead of adding directly to the (cref:ContextualMessages) dictionary.
+    func AddMessage(
+        @DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors) messageType Type?,
+        messageContext string?
+    ) {
+        if messageContext == nil {
+            throw ArgumentNullException("messageContext")
+        }
+        let messageNumber = GetMessageNumber(messageType)
+        ContextualMessages.Add((messageNumber, messageContext), messageType!!)
+        AddMessageFactory(messageType!!)
+    }
+
+    /// Gets the factory that creates instances of a message type that was added with
+    /// (cref:AddMessage), or null if the message type was not added that way.
+    internal func GetMessageFactory(messageType Type) Func[SshMessage]? {
+        if this.messageFactories.TryGetValue(messageType, out var factory) {
+            return factory
+        }
+        return nil
+    }
+
+    /// Adds a built-in message type to the configuration, with a known message number.
+    private func AddMessage(messageType Type, messageNumber uint8, factory Func[SshMessage]) {
+        Messages.Add(messageNumber, messageType)
+        this.messageFactories[messageType] = factory
+    }
+
+    /// Adds a built-in contextual message type to the configuration, with a known message number.
+    private func AddMessage(messageType Type, messageNumber uint8, messageContext string, factory Func[SshMessage]) {
+        ContextualMessages.Add((messageNumber, messageContext), messageType)
+        this.messageFactories[messageType] = factory
+    }
+
+    /// Looks up the public parameter-less constructor of a message type while its trimming
+    /// annotation is in scope, and caches a factory that invokes it.
+    private func AddMessageFactory(
+        @DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors) messageType Type
+    ) {
+        // Without a usable constructor no factory is cached, and creating the message fails the
+        // same way it always has.
+        if let constructor = messageType.GetConstructor(Type.EmptyTypes) {
+            this.messageFactories.TryAdd(messageType, () -> cast[SshMessage](constructor.Invoke(nil)))
+        }
+    }
+
+    private func GetMessageNumber(messageType Type?) uint8 {
         if messageType == cast[Type?](nil) {
             throw ArgumentNullException("messageType")
         }
@@ -244,23 +382,7 @@ open class SshSessionConfiguration {
         if messageAttribute == nil {
             throw ArgumentException("Message type must have an SshMessage attribute.")
         }
-        AddMessage(messageType, messageAttribute.Number)
-    }
-
-    /// Adds a message type to the configuration, with a known message number.
-    private func AddMessage(
-        @DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors) messageType Type,
-        messageNumber uint8
-    ) {
-        Messages.Add(messageNumber, messageType)
-    }
-
-    private func AddMessage(
-        @DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors) messageType Type,
-        messageNumber uint8,
-        messageContext string
-    ) {
-        ContextualMessages.Add((messageNumber, messageContext), messageType)
+        return messageAttribute.Number
     }
 
     /// Gets the collection of algorithms that are enabled for key exchange.

@@ -4,6 +4,7 @@ import GeeSsh
 import GeeSsh.Events
 import GeeSsh.Messages
 import System
+import System.Collections.Generic
 import System.Diagnostics
 import System.Diagnostics.CodeAnalysis
 import System.Reflection
@@ -21,8 +22,8 @@ import System.Threading.Tasks
 /// of the session, handling any additional requests, until it is disposed when the session
 /// is disposed.
 ///
-/// To enable activation of a service, add the service type to
-/// (cref:SshSessionConfiguration.Services). When a service is activated, the session
+/// To enable activation of a service, add the service type with
+/// (cref:SshSessionConfiguration.AddService). When a service is activated, the session
 /// raises a (cref:SshSession.ServiceActivated) event.
 abstract class SshService : IDisposable {
     private var disposed bool
@@ -145,11 +146,9 @@ abstract class SshService : IDisposable {
 
     shared {
         /// Instantiates a service from a service type and optional configuration object.
-        @UnconditionalSuppressMessage(
-            "Trimming",
-            "IL2067:DynamicallyAccessedMembers",
-            Justification = "Built-in services are constructed directly; custom service types are referenced by the configuration that registers them."
-        )
+        /// @remarks Built-in services are constructed directly. Other services use the
+        /// constructors that were found when the service type was added with
+        /// (cref:SshSessionConfiguration.AddService).
         internal func Activate(session SshSession, serviceType Type, serviceConfig object?) SshService {
             // Construct built-in services non-dynamically (avoiding reflection).
             if serviceType == typeof(KeyExchangeService) {
@@ -159,24 +158,55 @@ abstract class SshService : IDisposable {
             } else if serviceType == typeof(ConnectionService) {
                 return ConnectionService(session)
             } else {
-                return DynamicActivate(session, serviceType, serviceConfig)
+                var constructors []ConstructorInfo
+                if !session.Config.TryGetServiceConstructors(serviceType, out constructors) {
+                    constructors = GetUnregisteredActivationConstructors(serviceType)
+                }
+                return DynamicActivate(session, serviceType, serviceConfig, constructors)
             }
+        }
+
+        /// Gets the public constructors of a service type that may be used to activate it: those
+        /// that take a (cref:SshSession) parameter, optionally followed by a config parameter.
+        internal func GetActivationConstructors(
+            @DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors) serviceType Type
+        ) []ConstructorInfo {
+            let constructors = List[ConstructorInfo]()
+            for constructor in serviceType.GetConstructors(BindingFlags.Public | BindingFlags.Instance) {
+                let parameters = constructor.GetParameters()
+                if (parameters.Length == 1 || parameters.Length == 2) &&
+                    parameters[0].ParameterType == typeof(SshSession) {
+                    constructors.Add(constructor)
+                }
+            }
+            return constructors.ToArray()
+        }
+
+        /// Gets the activation constructors of a service type that was added directly to
+        /// (cref:SshSessionConfiguration.Services) instead of with
+        /// (cref:SshSessionConfiguration.AddService).
+        @UnconditionalSuppressMessage(
+            "Trimming",
+            "IL2067:DynamicallyAccessedMembers",
+            Justification = "Only reached for service types added directly to SshSessionConfiguration.Services. Built-in services are constructed directly, and services added with AddService use the constructors found when they were added. Trimmed and NativeAOT applications must use AddService, as documented."
+        )
+        private func GetUnregisteredActivationConstructors(serviceType Type) []ConstructorInfo {
+            return GetActivationConstructors(serviceType)
         }
 
         private func DynamicActivate(
             session SshSession,
-            @DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors) serviceType Type,
-            serviceConfig object?
+            serviceType Type,
+            serviceConfig object?,
+            constructors []ConstructorInfo
         ) SshService {
-            let constructors = serviceType.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
             for constructor in constructors {
                 let parameters = constructor.GetParameters()
-                if serviceConfig == nil && parameters.Length == 1 && parameters[0].ParameterType == typeof(SshSession) {
+                if serviceConfig == nil && parameters.Length == 1 {
                     let service = cast[SshService](constructor.Invoke([]object? {session}))
                     return service
                 } else if serviceConfig != nil &&
                     parameters.Length == 2 &&
-                    parameters[0].ParameterType == typeof(SshSession) &&
                     parameters[1].ParameterType.IsAssignableFrom(serviceConfig.GetType()) {
                     let service = cast[SshService](constructor.Invoke([]object? {session, serviceConfig}))
                     return service

@@ -193,6 +193,75 @@ open class ServiceTests : IDisposable {
         await this.sessionPair.ClientSession.OpenChannelAsync()
     }
 
+    @Theory
+    @InlineData(true)
+    @InlineData(false)
+    func ActivateServiceWithoutConfig(useAddService bool) {
+        let config = SshSessionConfiguration()
+        if useAddService {
+            config.AddService(typeof(TestService1))
+        } else {
+            config.Services.Add(typeof(TestService1), nil)
+        }
+        using let session = SshClientSession(config, TraceSource("test"))
+        let service = session.ActivateService[TestService1]()
+        Assert.Null(service.Config)
+        Assert.Same(service, session.ActivateService[TestService1]())
+    }
+
+    @Theory
+    @InlineData(true)
+    @InlineData(false)
+    func ActivateServiceWithConfig(useAddService bool) {
+        let config = SshSessionConfiguration()
+        if useAddService {
+            config.AddService(typeof(TestService1), this.testConfig)
+        } else {
+            config.Services.Add(typeof(TestService1), this.testConfig)
+        }
+        using let session = SshClientSession(config, TraceSource("test"))
+        let service = session.ActivateService[TestService1]()
+        Assert.Same(this.testConfig, service.Config)
+    }
+
+    @Theory
+    @InlineData(true, false)
+    @InlineData(true, true)
+    @InlineData(false, false)
+    @InlineData(false, true)
+    func ActivateServiceWithoutSuitableConstructorThrows(useAddService bool, withConfig bool) {
+        let config = SshSessionConfiguration()
+        // TestService3 requires a config; TestService1 does not take a string config.
+        let serviceType = if withConfig { typeof(TestService1) } else { typeof(TestService3) }
+        let serviceConfig object? = if withConfig { "not a TestServiceConfig" } else { nil }
+        if useAddService {
+            if withConfig {
+                config.AddService(typeof(TestService1), serviceConfig)
+            } else {
+                config.AddService(typeof(TestService3))
+            }
+        } else {
+            config.Services.Add(serviceType, serviceConfig)
+        }
+        using let session = SshClientSession(config, TraceSource("test"))
+        let ex = Assert.Throws[MissingMethodException](
+            () -> {
+                if withConfig {
+                    session.ActivateService[TestService1]()
+                } else {
+                    session.ActivateService[TestService3]()
+                }
+                return
+            }
+        )
+        Assert.Equal(
+            "SSH service type '${serviceType.Name}' must have a public constructor " +
+                "that takes a SshSession parameter, optionally with a config parameter " +
+                "matching the type of a provided configuration object.",
+            ex.Message
+        )
+    }
+
     private class TestServiceConfig { }
 
     @ServiceActivation(ServiceRequest = "test-service-1")
