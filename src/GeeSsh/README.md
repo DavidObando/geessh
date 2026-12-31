@@ -166,12 +166,17 @@ assembly and NuGet package.
 Most of the standard SSH messages have corresponding `Message` subclasses. It
 is possible to define custom message subclasses and send them over a session
 or channel. For example a custom channel request may extend the
-`ChannelRequestMessage` with additional fields.
+`ChannelRequestMessage` with additional fields. Register custom message types
+that the session must create when receiving them with
+`SshSessionConfiguration.AddMessage`; that is required in trimmed and NativeAOT
+apps.
 
 ### Services
 Custom services can be added to the server-side or client-side session
-configuration, to be automatically activated for handling incoming session or
-channel requests. See documentation on the `SshService` abstract base class
+configuration with `SshSessionConfiguration.AddService`, to be automatically
+activated for handling incoming session or channel requests. Use `AddService`
+rather than adding types directly to `Services`; that is required in trimmed
+and NativeAOT apps. See documentation on the `SshService` abstract base class
 for details. Or see code in the port-forwarding package that is built on
 this extensibility mechanism.
 
